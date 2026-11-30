@@ -11,9 +11,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
 <link rel="stylesheet" href="css/estilo.css">
 <link rel="stylesheet" href="css/visual.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 </head>
 <body>
 
@@ -92,6 +94,8 @@
           <li><b>SevNotaveis.csv</b>: Atividade; Serviço notável; Serviço correlato (passo); Trecho.</li>
           <li><b>KMxEst.csv</b>: Trecho; Estaca; KM; KM resumido.</li>
           <li><b>estacas_coords.csv</b>: Trecho; Estaca; UTM E; UTM N (no fuso da obra, vírgula ou ponto decimal).</li>
+          <li><b>Gerar do PDF</b>: escolha o projeto na lista (os PDFs ficam guardados no Supabase, por mapa) ou um PDF do computador, que você pode guardar na lista com um nome. O painel encaixa sozinho a área do desenho, usa a resolução da foto que está dentro do PDF, recorta os tiles, monta o .zip, mostra a prévia sobre o satélite e publica. Um mapa grande leva alguns minutos. Funciona no Chrome ou no Edge do computador.</li>
+          <li><b>Ortofoto por trás do projeto</b>: na mesma janela, escolha também o .tif do voo (um ou mais). O painel posiciona cada ortofoto pelas coordenadas do próprio arquivo (SIRGAS 2000, UTM no fuso da obra) e desenha o projeto por cima. Assim dá para trocar só a ortofoto: exporte o PDF sem a foto e deixe no desenho um retângulo nos limites do mapa, para o encaixe sair exato.</li>
           <li><b>Mapa</b>: um .zip com os tiles .webp com nome linha_coluna (00_0.webp, 00_1.webp…), soltos na raiz do zip ou dentro de uma única pasta. A grade (linhas x colunas) e a área do mapa vêm da configuração da obra: se mudarem, o ADMapp ajusta a configuração antes.</li>
         </ul>
       </details>
@@ -167,6 +171,79 @@
   </div>
 </dialog>
 
+<dialog id="dialogo-mapa-pdf" class="dialogo-pdf dialogo-mapa-pdf" aria-labelledby="titulo-mapa-pdf">
+  <h2 id="titulo-mapa-pdf">Gerar mapa a partir do PDF</h2>
+  <p class="pdf-explicacao" id="info-mapa-pdf"></p>
+  <div class="grade-editar">
+    <div class="campo largo">
+      <label for="projeto-mapa-pdf">Projeto</label>
+      <div class="linha-projeto-pdf">
+        <select id="projeto-mapa-pdf" disabled></select>
+        <button type="button" class="botao-editar-registro" id="apagar-projeto-pdf" hidden>Apagar</button>
+      </div>
+      <p class="dica-ortofoto" id="info-projeto-pdf" hidden></p>
+    </div>
+    <div class="campo largo" id="campo-arquivo-pdf" hidden><label for="arquivo-mapa-pdf">PDF do computador</label><input type="file" id="arquivo-mapa-pdf" accept=".pdf,application/pdf"></div>
+    <div class="campo largo" id="guardar-projeto-pdf" hidden>
+      <label for="titulo-projeto-pdf">Nome do projeto</label>
+      <div class="linha-projeto-pdf">
+        <input type="text" id="titulo-projeto-pdf" maxlength="120" placeholder="Ex.: C3 revisão 3 (nov/26)">
+        <button type="button" class="botao-editar-registro" id="salvar-projeto-pdf">Guardar no Supabase</button>
+      </div>
+      <p class="dica-ortofoto">Guardado, o projeto aparece na lista para quem administra os dados desta obra, já com o encaixe da última geração.</p>
+    </div>
+    <div class="campo largo">
+      <label for="ortofoto-mapa-pdf">Ortofoto (opcional)</label>
+      <input type="file" id="ortofoto-mapa-pdf" accept=".tif,.tiff,.tfw,.tifw,.wld,.prj" multiple disabled>
+      <p class="dica-ortofoto">Escolha o .tif do voo (pode escolher junto o .tfw e o .prj). Ela vai por trás do projeto. Para juntar voos de pastas diferentes, escolha um de cada vez.</p>
+      <ul class="lista-ortofotos" id="lista-ortofotos-pdf" hidden></ul>
+    </div>
+    <div class="campo"><label for="pagina-mapa-pdf">Página</label><select id="pagina-mapa-pdf" disabled></select></div>
+    <div class="campo">
+      <label for="qualidade-mapa-pdf">Resolução</label>
+      <select id="qualidade-mapa-pdf">
+        <option value="1000">1000 DPI</option>
+        <option value="600">600 DPI</option>
+        <option value="300">300 DPI</option>
+      </select>
+    </div>
+    <label class="pdf-opcao largo"><input type="checkbox" id="transparente-mapa-pdf"><span>Apagar o branco do PDF (só se o PDF tiver um fundo branco desenhado; apaga também partes claras da foto, como estradas e telhados)</span></label>
+  </div>
+  <div class="area-recorte-pdf" id="area-recorte-pdf" hidden>
+    <p class="aviso-edicao">O retângulo laranja já vem encaixado no desenho do PDF. Se precisar, arraste o retângulo e os cantos dele: os cantos correspondem aos cantos da área configurada para este mapa.</p>
+    <div class="acoes-recorte-pdf">
+      <button type="button" class="botao-editar-registro" id="encaixar-recorte-pdf">Encaixar no desenho</button>
+      <button type="button" class="botao-editar-registro" id="folha-recorte-pdf">Usar a folha inteira</button>
+      <button type="button" class="botao-editar-registro" id="ultimo-recorte-pdf" hidden>Encaixe salvo</button>
+    </div>
+    <div class="moldura-recorte-pdf" id="moldura-recorte-pdf">
+      <canvas id="orto-recorte-pdf" hidden></canvas>
+      <canvas id="previa-pagina-pdf"></canvas>
+      <div class="retangulo-recorte" id="retangulo-recorte">
+        <span data-alca="nw"></span><span data-alca="ne"></span><span data-alca="sw"></span><span data-alca="se"></span>
+      </div>
+    </div>
+    <p class="info-recorte" id="info-recorte"></p>
+  </div>
+  <div class="previa-satelite-pdf" id="previa-satelite-pdf" hidden>
+    <p class="aviso-edicao">Confira se o desenho encaixa nas estradas e no terreno antes de publicar. Aproxime o mapa para ver os tiles como vão ficar no app.</p>
+    <div id="mapa-previa-pdf"></div>
+  </div>
+  <ul class="resultado-validacao" id="validacao-mapa-pdf" hidden></ul>
+  <div class="pdf-progresso" id="progresso-mapa-pdf" hidden>
+    <span id="texto-progresso-mapa-pdf"></span>
+    <progress id="barra-progresso-mapa-pdf" max="1" value="0"></progress>
+  </div>
+  <div class="erro-acesso pdf-erro" id="erro-mapa-pdf" hidden></div>
+  <div class="pdf-botoes">
+    <button type="button" class="secundario" id="cancelar-mapa-pdf">Cancelar</button>
+    <button type="button" class="secundario" id="baixar-mapa-pdf" hidden>Baixar .zip</button>
+    <button type="button" class="secundario" id="refazer-mapa-pdf" hidden>Ajustar de novo</button>
+    <button type="button" class="primario" id="gerar-mapa-pdf" disabled>Gerar os tiles</button>
+    <button type="button" class="primario" id="publicar-mapa-pdf" hidden>Publicar e subir a versão</button>
+  </div>
+</dialog>
+
 <div class="aviso-flutuante" id="aviso-flutuante" role="status" hidden></div>
 
 <script src="js/config.js"></script>
@@ -175,5 +252,7 @@
 <script src="js/uso_painel.js"></script>
 <script src="js/dados_obra.js"></script>
 <script src="js/editor_csv.js"></script>
+<script src="js/ortofoto.js"></script>
+<script src="js/mapa_do_pdf.js"></script>
 </body>
 </html>

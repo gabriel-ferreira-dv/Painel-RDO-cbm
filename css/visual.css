@@ -880,4 +880,67 @@ header.topo { view-transition-name: topo; }
 .grade-editar select:disabled { opacity: .6; }
 .aviso-fora-da-lista { color: var(--laranja-escuro); }
 
-.status-atualizacao.status-limite { color: var(--vermelho); font-weight: 600; }
+dialog.dialogo-mapa-pdf { max-width: 980px; }
+.area-recorte-pdf[hidden], .previa-satelite-pdf[hidden] { display: none; }
+.area-recorte-pdf { margin-top: 12px; }
+.moldura-recorte-pdf {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--borda);
+  touch-action: none;
+  user-select: none;
+}
+.moldura-recorte-pdf canvas { display: block; border-radius: 8px; }
+.retangulo-recorte {
+  position: absolute;
+  border: 2px solid var(--laranja);
+  background: rgba(243,150,67,0.16);
+  cursor: move;
+}
+.retangulo-recorte span {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: var(--laranja);
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+.retangulo-recorte span[data-alca="nw"] { left: -8px; top: -8px; cursor: nwse-resize; }
+.retangulo-recorte span[data-alca="ne"] { right: -8px; top: -8px; cursor: nesw-resize; }
+.retangulo-recorte span[data-alca="sw"] { left: -8px; bottom: -8px; cursor: nesw-resize; }
+.retangulo-recorte span[data-alca="se"] { right: -8px; bottom: -8px; cursor: nwse-resize; }
+.info-recorte { font-size: 12.5px; color: var(--verde); margin: 8px 0 0; }
+.info-recorte.aviso { color: var(--laranja-escuro); font-weight: 600; }
+.previa-satelite-pdf { margin-top: 12px; }
+#mapa-previa-pdf { height: min(55vh, 460px); border-radius: 12px; isolation: isolate; }
+.acoes-recorte-pdf { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.grade-editar .pdf-opcao.largo { grid-column: 1 / -1; align-items: flex-start; font-size: 13.5px; line-height: 1.45; }
+.grade-editar .pdf-opcao input { flex: 0 0 auto; width: 16px; height: 16px; padding: 0; margin: 2px 0 0; }
+.grade-editar .pdf-opcao input:disabled + span { opacity: .6; }
+.dica-ortofoto { font-size: 12.5px; color: var(--texto-suave); margin: 6px 0 0; }
+.lista-ortofotos { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.lista-ortofotos[hidden] { display: none; }
+.lista-ortofotos li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--raio-pequeno); background: var(--chip); }
+.lista-ortofotos .orto-texto { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.lista-ortofotos .orto-texto b { font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.lista-ortofotos .orto-texto span { font-size: 12px; color: var(--texto-suave); }
+.lista-ortofotos .orto-acoes { display: flex; gap: 6px; flex: 0 0 auto; }
+.lista-ortofotos .orto-acoes button { min-width: 34px; }
+.lista-ortofotos li.orto-dica { background: none; padding: 0 2px; font-size: 12.5px; color: var(--texto-suave); }
+.lista-ortofotos li.orto-dica.aviso { color: var(--laranja-escuro); font-weight: 600; }
+.moldura-recorte-pdf #previa-pagina-pdf { position: relative; z-index: 1; }
+.moldura-recorte-pdf #orto-recorte-pdf { position: absolute; z-index: 0; border-radius: 0; }
+.moldura-recorte-pdf #orto-recorte-pdf[hidden] { display: none; }
+.retangulo-recorte { z-index: 2; }
+.moldura-recorte-pdf.com-orto .retangulo-recorte { background: transparent; }
+@media (max-width: 640px) {
+  .lista-ortofotos li { flex-wrap: wrap; }
+}
+.linha-projeto-pdf { display: flex; gap: 8px; align-items: stretch; }
+.linha-projeto-pdf select, .linha-projeto-pdf input { flex: 1 1 auto; min-width: 0; }
+.linha-projeto-pdf button { flex: 0 0 auto; }
+.linha-projeto-pdf button[hidden] { display: none; }
+#campo-arquivo-pdf[hidden], #guardar-projeto-pdf[hidden], #info-projeto-pdf[hidden] { display: none; }

@@ -87,7 +87,9 @@ function renderizarDados() {
       <td class="col-acoes-usuario">
         <div class="acoes-usuario">
           ${i.arquivo ? `<a class="botao-editar-registro" href="${hd(urlPublicaDosDados(i.arquivo))}" download>Baixar atual</a>` : ''}
-          ${i.tipo === 'mapa' ? '' : `<button type="button" class="botao-editar-registro" data-editar-csv="${hd(i.nome)}">Editar</button>`}
+          ${i.tipo === 'mapa'
+            ? `<button type="button" class="botao-editar-registro" data-gerar-pdf="${hd(i.nome)}">Gerar do PDF</button>`
+            : `<button type="button" class="botao-editar-registro" data-editar-csv="${hd(i.nome)}">Editar</button>`}
           <button type="button" class="botao-editar-registro" data-enviar="${hd(i.nome)}">Enviar novo</button>
         </div>
       </td>
@@ -328,13 +330,13 @@ function caminhoDoEnvio(item) {
   return `${item.filial_id}/${carimboDoEnvio()}/${nomeArquivo}`;
 }
 
-async function subirParaOStorage(caminho, arquivo, tipo, aoProgredir) {
+async function subirParaOStorage(caminho, arquivo, tipo, aoProgredir, bucket = 'dados') {
   const { data } = await sb.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new Error('Sessão expirada. Entre de novo no painel.');
   return new Promise((resolver, rejeitar) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `${SUPABASE_URL}/storage/v1/object/dados/${caminho.split('/').map(encodeURIComponent).join('/')}`);
+    xhr.open('POST', `${SUPABASE_URL}/storage/v1/object/${bucket}/${caminho.split('/').map(encodeURIComponent).join('/')}`);
     xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.setRequestHeader('apikey', SUPABASE_KEY);
     xhr.setRequestHeader('x-upsert', 'false');
@@ -348,12 +350,32 @@ async function subirParaOStorage(caminho, arquivo, tipo, aoProgredir) {
         msg = corpo.message || corpo.error || msg;
       } catch {}
       if (xhr.status === 413 || /maximum allowed size|too large/i.test(msg)) {
-        msg = 'O arquivo passa do tamanho máximo aceito pelo Storage. Peça ao ADMapp para aumentar o limite do bucket "dados".';
+        msg = `O arquivo passa do tamanho máximo aceito pelo Storage. Peça ao ADMapp para aumentar o limite do bucket "${bucket}".`;
       }
       rejeitar(new Error(msg));
     };
     xhr.onerror = () => rejeitar(new Error('Falha de rede no envio. Confira a conexão e tente de novo.'));
     xhr.send(arquivo);
+  });
+}
+
+async function baixarDoStorage(bucket, caminho, aoProgredir) {
+  const { data } = await sb.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('Sessão expirada. Entre de novo no painel.');
+  return new Promise((resolver, rejeitar) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', `${SUPABASE_URL}/storage/v1/object/authenticated/${bucket}/${caminho.split('/').map(encodeURIComponent).join('/')}`);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('apikey', SUPABASE_KEY);
+    xhr.responseType = 'blob';
+    xhr.onprogress = (e) => { if (e.lengthComputable) aoProgredir(e.loaded / e.total); };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) { resolver(xhr.response); return; }
+      rejeitar(new Error(xhr.status === 400 || xhr.status === 404 ? 'o arquivo não está mais no Supabase' : `HTTP ${xhr.status}`));
+    };
+    xhr.onerror = () => rejeitar(new Error('Falha de rede no download. Confira a conexão e tente de novo.'));
+    xhr.send();
   });
 }
 
@@ -432,6 +454,12 @@ async function iniciarPaginaDados() {
 
 document.getElementById('obra-dados').addEventListener('change', renderizarDados);
 document.getElementById('corpo-dados').addEventListener('click', (e) => {
+  const gerar = e.target.closest('button[data-gerar-pdf]');
+  if (gerar) {
+    const item = itemPorNome(gerar.dataset.gerarPdf);
+    if (item) abrirMapaPdf(item);
+    return;
+  }
   const editar = e.target.closest('button[data-editar-csv]');
   if (editar) {
     const item = itemPorNome(editar.dataset.editarCsv);

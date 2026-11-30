@@ -24,41 +24,6 @@ const MAPAS_DO_PROJETO = [
   { nome: 'Contorno_Ibiraçu', swE: 354902.080, swN: 7806251.889, neE: 357104.019, neN: 7808991.788, cols: 20, rows: 30 },
 ];
 
-function utmParaLatLng(leste, norte, fuso = 24, sul = true) {
-  const a = 6378137;
-  const f = 1 / 298.257222101;
-  const k0 = 0.9996;
-  const e2 = f * (2 - f);
-  const ep2 = e2 / (1 - e2);
-  const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
-  const x = leste - 500000;
-  const y = norte - (sul ? 10000000 : 0);
-  const m = y / k0;
-  const mu = m / (a * (1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256));
-  const phi1 = mu
-    + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu)
-    + (21 * e1 ** 2 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu)
-    + (151 * e1 ** 3 / 96) * Math.sin(6 * mu)
-    + (1097 * e1 ** 4 / 512) * Math.sin(8 * mu);
-  const sen = Math.sin(phi1);
-  const cos = Math.cos(phi1);
-  const tan = Math.tan(phi1);
-  const n1 = a / Math.sqrt(1 - e2 * sen * sen);
-  const t1 = tan * tan;
-  const c1 = ep2 * cos * cos;
-  const r1 = a * (1 - e2) / (1 - e2 * sen * sen) ** 1.5;
-  const d = x / (n1 * k0);
-  const lat = phi1 - (n1 * tan / r1) * (
-    d ** 2 / 2
-    - (5 + 3 * t1 + 10 * c1 - 4 * c1 ** 2 - 9 * ep2) * d ** 4 / 24
-    + (61 + 90 * t1 + 298 * c1 + 45 * t1 ** 2 - 252 * ep2 - 3 * c1 ** 2) * d ** 6 / 720);
-  const lon = ((fuso * 6 - 183) * Math.PI / 180) + (
-    d
-    - (1 + 2 * t1 + c1) * d ** 3 / 6
-    + (5 - 2 * c1 + 28 * t1 - 3 * c1 ** 2 + 8 * ep2 + 24 * t1 ** 2) * d ** 5 / 120) / cos;
-  return { lat: lat * 180 / Math.PI, lng: lon * 180 / Math.PI };
-}
-
 function pixelNoMundo(p, zoom) {
   const escala = MAPA_TILE * 2 ** zoom;
   const lat = Math.max(-85.05112878, Math.min(85.05112878, p.lat)) * Math.PI / 180;
@@ -76,17 +41,17 @@ function latLngDoPixel(x, y, zoom) {
 
 function enquadrarMapa(pontos, margem = 30) {
   const base = pontos.map(p => pixelNoMundo(p, 0));
-  const larguraBase = Math.max(...base.map(p => p.x)) - Math.min(...base.map(p => p.x));
-  const alturaBase = Math.max(...base.map(p => p.y)) - Math.min(...base.map(p => p.y));
+  const [baseMinX, baseMaxX] = menorEMaior(base.map(p => p.x));
+  const [baseMinY, baseMaxY] = menorEMaior(base.map(p => p.y));
+  const larguraBase = baseMaxX - baseMinX;
+  const alturaBase = baseMaxY - baseMinY;
   const z = Math.max(MAPA_ZOOM_MINIMO, Math.min(
     MAPA_ZOOM_MAXIMO,
     Math.log2((MAPA_LARGURA - 2 * margem) / larguraBase),
     Math.log2((MAPA_ALTURA - 2 * margem) / alturaBase)));
   const px = pontos.map(p => pixelNoMundo(p, z));
-  const xs = px.map(p => p.x);
-  const ys = px.map(p => p.y);
-  const minX = Math.min(...xs), maxX = Math.max(...xs);
-  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const [minX, maxX] = menorEMaior(px.map(p => p.x));
+  const [minY, maxY] = menorEMaior(px.map(p => p.y));
   return { zoom: z, x: (minX + maxX) / 2 - MAPA_LARGURA / 2, y: (minY + maxY) / 2 - MAPA_ALTURA / 2 };
 }
 

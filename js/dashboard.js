@@ -404,7 +404,7 @@ function carregarMaisFotos() {
 async function carregarLoteDeFotos(g) {
   const grade = document.getElementById('grade-fotos');
   const botao = document.getElementById('botao-mais-fotos');
-  const lote = g.itens.slice(g.mostrados, g.mostrados + FOTOS_POR_PAGINA);
+  let lote = g.itens.slice(g.mostrados, g.mostrados + FOTOS_POR_PAGINA);
   if (lote.length === 0) return;
 
   botao.disabled = true;
@@ -419,10 +419,14 @@ async function carregarLoteDeFotos(g) {
   }
   grade.appendChild(esqueletos);
 
-  const caminhos = [...new Set(lote.map(i => i.foto.caminho_storage).filter(c => c && !g.urls.has(c)))];
-  const originais = [...new Set(lote.map(i => caminhoSemCarimbo(i.foto)).filter(c => c && !urlsSemCarimbo.has(c)))];
   let erro = null;
   try {
+    await completarFotos(lote.map(i => i.foto));
+    const disponiveis = lote.filter(i => fotoDisponivel(i.foto));
+    if (disponiveis.length < lote.length) g.itens.splice(g.mostrados, lote.length, ...disponiveis);
+    lote = disponiveis;
+    const caminhos = [...new Set(lote.map(i => i.foto.caminho_storage).filter(c => !g.urls.has(c)))];
+    const originais = [...new Set(lote.map(i => caminhoSemCarimbo(i.foto)).filter(c => c && !urlsSemCarimbo.has(c)))];
     if (caminhos.length || originais.length) {
       const { data: assinadas, error } = await sb.storage
         .from(BUCKET_FOTOS)
@@ -445,7 +449,7 @@ async function carregarLoteDeFotos(g) {
 
   if (erro) {
     grade.insertAdjacentHTML('beforeend',
-      `<div class="vazio grade-linha-toda">Falha ao gerar links das fotos: ${escaparHtml(erro.message || String(erro))}</div>`);
+      `<div class="vazio grade-linha-toda">Falha ao carregar as fotos: ${escaparHtml(erro.message || String(erro))}</div>`);
     atualizarBotaoMaisFotos();
     return;
   }

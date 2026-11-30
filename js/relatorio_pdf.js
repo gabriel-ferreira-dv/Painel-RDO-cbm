@@ -284,6 +284,16 @@ function descreverFiltrosAtivos() {
   return partes.join('  ·  ');
 }
 
+async function prepararFotosDoPdf(fotos, aoProgredir) {
+  aoProgredir('Preparando as fotos…');
+  await completarFotos(fotos, {
+    continuar: () => !exportacaoPdf.cancelada,
+    aoAvancar: (feitas, total) => aoProgredir(`Preparando as fotos: ${feitas} de ${total}…`, feitas / total),
+  });
+  if (exportacaoPdf.cancelada) throw new Error('CANCELADO');
+  return fotos.filter(fotoDisponivel);
+}
+
 async function montarBlocosDoRelatorio(registros, fotos, incluirFotos, aoProgredir) {
   const dias = diasDoPeriodo(periodoCarregado.inicio, periodoCarregado.fim);
   const trechosFiltro = new Set(valoresDoFiltro('filtro-trecho'));
@@ -337,7 +347,8 @@ async function montarBlocosDoRelatorio(registros, fotos, incluirFotos, aoProgred
   }
 
   if (incluirFotos) {
-    for (const f of [...fotos].sort((a, b) => a.criado_em.localeCompare(b.criado_em))) {
+    const fotosDoPdf = await prepararFotosDoPdf(fotos, aoProgredir);
+    for (const f of fotosDoPdf.sort((a, b) => a.criado_em.localeCompare(b.criado_em))) {
       const alvo = registroPorChave.get(`${f.dispositivo_id}|${f.registro_id_local}`);
       if (!alvo) continue;
       const { r, b } = alvo;

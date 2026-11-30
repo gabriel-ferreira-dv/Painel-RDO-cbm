@@ -1,26 +1,72 @@
 const TAMANHO_PAGINA = 1000;
+const CONSULTAS_SIMULTANEAS = 3;
+const FOTOS_POR_CONSULTA = 200;
+const COLUNAS_DO_INDICE_DE_FOTOS = 'id, dispositivo_id, registro_id_local, criado_em';
 
 let matriculasEncarregadosPainel = null;
+
+let cargaAtual = 0;
 
 function ehEncarregadoDoPainel(r) {
   return !matriculasEncarregadosPainel
     || matriculasEncarregadosPainel.has(String(r.usuario_matricula || '').trim());
 }
 
-async function buscarTodasAsLinhas(montarConsulta) {
+async function buscarPagina(montarConsulta, de) {
+  const { data, error } = await montarConsulta().range(de, de + TAMANHO_PAGINA - 1);
+  if (error) throw error;
+  return data || [];
+}
+
+async function buscarTodasAsLinhas(montarConsulta, { continuar } = {}) {
   const linhas = [];
-  while (linhas.length < LIMITE_LINHAS) {
-    const de = linhas.length;
-    const ate = Math.min(de + TAMANHO_PAGINA, LIMITE_LINHAS) - 1;
-    const { data, error } = await montarConsulta().range(de, ate);
-    if (error) throw error;
-    linhas.push(...(data || []));
-    if (!data || data.length < ate - de + 1) break;
+  const vistos = new Set();
+  let de = 0;
+  let simultaneas = 1;
+  for (;;) {
+    const inicio = de;
+    const paginas = await Promise.all(Array.from({ length: simultaneas },
+      (_, i) => buscarPagina(montarConsulta, inicio + i * TAMANHO_PAGINA)));
+    for (const linha of paginas.flat()) {
+      if (linha.id != null) {
+        if (vistos.has(linha.id)) continue;
+        vistos.add(linha.id);
+      }
+      linhas.push(linha);
+    }
+    if (paginas.at(-1).length < TAMANHO_PAGINA) return linhas;
+    if (continuar && !continuar()) return linhas;
+    de += simultaneas * TAMANHO_PAGINA;
+    simultaneas = CONSULTAS_SIMULTANEAS;
   }
-  return linhas;
+}
+
+function fotoDisponivel(foto) {
+  return !!foto.caminho_storage && foto.excluida !== true;
+}
+
+async function completarFotos(fotos, { aoAvancar, continuar } = {}) {
+  const faltam = fotos.filter(f => !f.completa);
+  const porVez = FOTOS_POR_CONSULTA * CONSULTAS_SIMULTANEAS;
+  for (let i = 0; i < faltam.length; i += porVez) {
+    if (continuar && !continuar()) return;
+    const lotes = [];
+    for (let j = i; j < Math.min(i + porVez, faltam.length); j += FOTOS_POR_CONSULTA) {
+      lotes.push(faltam.slice(j, j + FOTOS_POR_CONSULTA));
+    }
+    await Promise.all(lotes.map(async (lote) => {
+      const { data, error } = await sb.from('fotos_app').select('*').in('id', lote.map(f => f.id));
+      if (error) throw error;
+      const porId = new Map((data || []).map(linha => [linha.id, linha]));
+      for (const foto of lote) Object.assign(foto, porId.get(foto.id), { completa: true });
+    }));
+    aoAvancar?.(Math.min(i + porVez, faltam.length), faltam.length);
+  }
 }
 
 async function carregarTudo() {
+  const carga = ++cargaAtual;
+  const continuar = () => carga === cargaAtual;
   const status = document.getElementById('status-atualizacao');
   status.textContent = 'Atualizando…';
   document.getElementById('lista-faltantes').innerHTML = '<div class="carregando">Carregando…</div>';
@@ -40,27 +86,29 @@ async function carregarTudo() {
         .gte('criado_em', inicio.toISOString())
         .lte('criado_em', fim.toISOString())
         .order('criado_em', { ascending: false })
-        .order('id', { ascending: false })),
+        .order('id', { ascending: false }), { continuar }),
       buscarTodasAsLinhas(() => sb
         .from('fotos_app')
-        .select('*')
+        .select(COLUNAS_DO_INDICE_DE_FOTOS)
+        .eq('excluida', false)
         .gte('criado_em', inicio.toISOString())
         .lte('criado_em', fim.toISOString())
         .order('criado_em', { ascending: false })
-        .order('id', { ascending: false })),
+        .order('id', { ascending: false }), { continuar }),
       buscarTodasAsLinhas(() => sb
         .from('registros_app')
         .select('usuario_nome, usuario_matricula, criado_em')
         .gte('criado_em', inicioDoDia(trintaDiasAtras).toISOString())
         .order('criado_em', { ascending: false })
-        .order('id', { ascending: false })),
+        .order('id', { ascending: false }), { continuar }),
       matriculasDosEncarregados(),
     ]);
+    if (!continuar()) return;
 
     padronizarEncarregados([...registros, ...ativos]);
 
     cacheRegistros = registros.filter(r => r.excluido !== true);
-    cacheFotos = fotos.filter(f => f.excluida !== true);
+    cacheFotos = fotos;
     periodoCarregado = { inicio, fim };
 
     matriculasEncarregadosPainel = encarregados;
@@ -70,18 +118,9 @@ async function carregarTudo() {
       : ativos);
     aplicarFiltrosLocais();
 
-    const cortados = [
-      registros.length >= LIMITE_LINHAS ? 'registros' : '',
-      fotos.length >= LIMITE_LINHAS ? 'fotos' : '',
-    ].filter(Boolean);
-    status.classList.toggle('status-limite', cortados.length > 0);
-    status.textContent = cortados.length
-      ? `Período grande demais: mostrando só os ${LIMITE_LINHAS.toLocaleString('pt-BR')} ${cortados.join(' e ')} mais recentes. Escolha um período menor para ver tudo.`
-      : 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR');
-    if (cortados.length) {
-      mostrarAvisoFlutuante(`Atenção: o período tem mais de ${LIMITE_LINHAS.toLocaleString('pt-BR')} ${cortados.join(' e ')}. Números, mapa e PDF consideram só os mais recentes.`);
-    }
+    status.textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR');
   } catch (err) {
+    if (!continuar()) return;
     status.textContent = '';
     document.getElementById('lista-faltantes').innerHTML = '';
     alert('Falha ao carregar dados: ' + err.message);

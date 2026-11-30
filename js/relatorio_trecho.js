@@ -44,7 +44,7 @@ function resumoPorServico(registros) {
 function faixaDeKmDoTrecho(registros) {
   const kms = registros.flatMap(r => [r.km, r.km_final]).map(k => Number(String(k || '').trim())).filter(k => k > 0);
   if (kms.length === 0) return '';
-  const min = Math.min(...kms), max = Math.max(...kms);
+  const [min, max] = menorEMaior(kms);
   return min === max ? `KM ${min}` : `KM ${min} a ${max}`;
 }
 
@@ -74,6 +74,7 @@ function pdfBarraServico(texto) {
 }
 
 async function gerarDefinicaoPorTrecho(logo, incluirFotos, incluirMapa, aoProgredir) {
+  const fotosDoRecorte = recorteAtual.fotos;
   const registros = [...recorteAtual.registros].sort((a, b) => a.criado_em.localeCompare(b.criado_em));
 
   const porTrecho = new Map();
@@ -90,7 +91,8 @@ async function gerarDefinicaoPorTrecho(logo, incluirFotos, incluirMapa, aoProgre
   const fotosPorRegistro = new Map();
   if (incluirFotos) {
     const registroPorChave = new Map(registros.map(r => [`${r.dispositivo_id}|${r.id_local}`, r]));
-    for (const f of [...recorteAtual.fotos].sort((a, b) => a.criado_em.localeCompare(b.criado_em))) {
+    const fotosDoPdf = await prepararFotosDoPdf(fotosDoRecorte, aoProgredir);
+    for (const f of fotosDoPdf.sort((a, b) => a.criado_em.localeCompare(b.criado_em))) {
       const chave = `${f.dispositivo_id}|${f.registro_id_local}`;
       const r = registroPorChave.get(chave);
       if (!r) continue;
