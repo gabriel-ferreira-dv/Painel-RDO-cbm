@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/estilo.css">
 <link rel="stylesheet" href="css/visual.css">
+<link rel="stylesheet" href="css/configuracoes.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -31,29 +32,35 @@
   </div>
 </div>
 
-<div id="pagina-admin" class="moldura moldura-solta" hidden>
-  <nav class="trilho" aria-label="Páginas do painel">
+<div id="pagina-admin" class="moldura moldura-solta pagina-config pagina-movimentacoes" hidden>
+  <nav class="trilho" aria-label="Navegação principal">
     <span class="trilho-logo"><img src="img/icone-branco.png" alt=""></span>
     <a class="trilho-pagina" href="index.html" title="Painel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg><span>Painel</span></a>
+    <a class="trilho-pagina ativo" id="link-config" href="gestao.html" title="Configurações" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Config.</span></a>
     <div class="trilho-rodape">
-      <a class="trilho-pagina ativo" href="movimentacoes.html" title="Movimentações" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Movim.</span></a>
-      <a class="trilho-pagina" id="link-gestao" href="gestao.html" title="Gestão"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 3.5a4 4 0 0 1 0 8M22 21v-1a5 5 0 0 0-3.5-4.8"/></svg><span>Gestão</span></a>
-      <a class="trilho-pagina" id="link-dados" href="dados_obra.html" title="Dados da obra"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Dados</span></a>
       <button type="button" class="trilho-sair" id="botao-sair" title="Sair"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Sair</span></button>
     </div>
   </nav>
-  <header class="topo">
-    <div class="marca">
-      <img class="logo-completa" src="img/icone-branco.png" alt="Construtora Barbosa Mello">
-      <img class="logo-icone" src="img/icone-branco.png" alt="Barbosa Mello">
-      <h1>Movimentações do painel</h1>
+  <header class="topo cfg-topo">
+    <div class="cfg-titulo">
+      <h1>Configurações</h1>
+      <span class="cfg-papel" id="selo-papel" hidden></span>
     </div>
     <div class="usuario">
-      <button class="sair" id="botao-tema" title="Alternar tema claro/escuro"></button>
+      <button type="button" class="sair cfg-tema" id="botao-tema" data-icone></button>
+      <span class="cfg-usuario" id="usuario-topo" hidden><span class="cfg-avatar forte" aria-hidden="true"></span><span class="cfg-usuario-nome"></span></span>
     </div>
   </header>
 
   <main>
+    <nav class="cfg-abas" aria-label="Seções das configurações">
+      <a href="gestao.html#usuarios" data-aba="usuarios" data-permissao="usuarios" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 3.5a4 4 0 0 1 0 8M22 21v-1a5 5 0 0 0-3.5-4.8"/></svg>Usuários</a>
+      <a href="gestao.html#obras" data-aba="obras" data-permissao="usuarios" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg>Obras</a>
+      <a href="dados_obra.html#servicos" data-aba="servicos" data-permissao="dados" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Serviços e estacas</a>
+      <a href="dados_obra.html#mapas" data-aba="mapas" data-permissao="dados" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg>Mapas</a>
+      <a href="movimentacoes.html" data-aba="movimentacoes" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Movimentações</a>
+    </nav>
+
     <section>
       <h2>Período</h2>
       <div class="atalhos-periodo" id="atalhos-mov" role="group" aria-label="Período">
@@ -169,7 +176,7 @@
 
   <footer class="rodape">
     <span>Desenvolvido por <strong>Gabriel Ferreira</strong></span>
-    <span>Página restrita ao administrador</span>
+    <span>Página restrita aos administradores</span>
   </footer>
 </div>
 
@@ -177,6 +184,7 @@
 <script src="js/utilidades.js"></script>
 <script src="js/tema.js"></script>
 <script src="js/uso_painel.js"></script>
+<script src="js/configuracoes.js"></script>
 <script src="js/movimentacoes.js"></script>
 </body>
 </html>

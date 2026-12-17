@@ -11,6 +11,13 @@ $ErrorActionPreference = 'Stop'
 $raiz = $PSScriptRoot
 $dist = Join-Path $raiz 'dist'
 
+# Miniaturas de Configurações > Mapas: refaz só as que mudaram. Sem o Python
+# (ou sem o Pillow), publica com as que já existem.
+if (Get-Command python -ErrorAction SilentlyContinue) {
+  & python (Join-Path $raiz 'gerar_miniaturas_mapas.py')
+  if ($LASTEXITCODE -ne 0) { Write-Warning 'Falha ao atualizar as miniaturas dos mapas.' }
+}
+
 if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 New-Item -ItemType Directory $dist | Out-Null
 

@@ -346,7 +346,10 @@ async function atualizarTudoMov() {
 }
 
 async function iniciarPaginaAdmin() {
-  if (!await entrarNaPaginaRestrita({ mostrarTela })) return;
+  const acesso = await entrarNaPaginaRestrita({ mostrarTela });
+  if (!acesso) return;
+  prepararTopoDasConfiguracoes(acesso);
+  marcarAba('movimentacoes');
   mostrarTela('pagina-admin');
   aplicarAtalhoMov(6);
   atualizarTudoMov();

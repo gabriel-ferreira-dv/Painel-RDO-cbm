@@ -163,7 +163,7 @@ async function abrirMapaPdf(item) {
     projetos: [], projeto: null, arquivoLocal: null, listaDeProjetos: null, abrindo: false, semWebp: false,
     numeroDaPagina: 1, recorteGerado: null,
   });
-  document.getElementById('titulo-mapa-pdf').textContent = `Gerar ${item.rotulo} a partir do PDF`;
+  document.getElementById('titulo-mapa-pdf').textContent = `Gerar mapa: ${tituloDoMapa(item.rotulo, item.nome)}`;
   document.getElementById('info-mapa-pdf').textContent = 'Carregando a configuração do mapa…';
   document.getElementById('arquivo-mapa-pdf').value = '';
   document.getElementById('titulo-projeto-pdf').value = '';
@@ -1218,7 +1218,7 @@ async function publicarZipDoPdf() {
     });
     progressoMapaPdf(null);
     document.getElementById('dialogo-mapa-pdf').close();
-    avisarDados(`${item.rotulo} da obra ${item.filial_id} gerado do PDF e publicado na versão ${versao}.`);
+    avisarDados(`${item.rotulo} da obra ${item.filial_id} gerado e publicado na versão ${versao}.`);
     await carregarDados();
   } catch (e) {
     progressoMapaPdf(null);
