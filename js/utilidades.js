@@ -323,11 +323,15 @@ async function sairDaPaginaRestrita() {
 
 function mostrarLinksDoPapel(papel) {
   const permissoes = papel?.permissoes || {};
-  const visivel = { 'link-admin': !!papel, 'link-gestao': !!papel && permissoes.usuarios === true, 'link-dados': !!papel && permissoes.dados === true };
-  for (const [id, mostra] of Object.entries(visivel)) {
-    const el = document.getElementById(id);
-    if (el) el.hidden = !mostra;
+  for (const el of document.querySelectorAll('[data-permissao]')) {
+    el.hidden = !papel || permissoes[el.dataset.permissao] !== true;
   }
+  const config = document.getElementById('link-config');
+  if (!config) return;
+  config.hidden = !papel;
+  if (permissoes.usuarios === true) config.href = 'gestao.html';
+  else if (permissoes.dados === true) config.href = 'dados_obra.html';
+  else config.href = 'movimentacoes.html';
 }
 
 function adiantarLinksDoPapel() {

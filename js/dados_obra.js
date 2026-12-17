@@ -19,6 +19,34 @@ const CABECALHOS_DOS_CSVS = {
   'estacas_coords.csv': 'Trecho;TRECHO D ESTACA;UTM E;UTM N',
 };
 
+const TABELAS_DA_OBRA = {
+  'SevNotaveis.csv': {
+    icone: 'lista', cor: 'laranja',
+    texto: 'Listas de atividade, serviço e passo de cada trecho.',
+    colunas: 'Atividade · Serviço notável · Serviço correlato (passo) · Trecho',
+  },
+  'KMxEst.csv': {
+    icone: 'estrada', cor: 'azul',
+    texto: 'Qual KM fica em cada estaca de cada trecho.',
+    colunas: 'Trecho · Estaca · KM · KM resumido',
+  },
+  'estacas_coords.csv': {
+    icone: 'local', cor: 'ciano',
+    texto: 'Põe cada registro no mapa. UTM no fuso da obra.',
+    colunas: 'Trecho · Estaca · UTM E · UTM N',
+  },
+};
+
+const TEXTOS_DAS_ABAS_DE_DADOS = {
+  servicos: 'As três tabelas montam as listas do app. Cada envio vale só para esta obra e sobe a versão; o app recebe sozinho na próxima abertura com internet.',
+  mapas: 'Fundo do mapa no painel e no app. O painel usa o arquivo novo na hora; no app, cada pessoa confirma o download na tela Atualizações.',
+};
+
+const FILIAL_DAS_MINIATURAS = '010152';
+
+let abaDosDados = 'servicos';
+let dadosAtualizadosAs = '';
+
 function mostrarTelaDados(id) {
   for (const t of ['tela-negado', 'pagina-admin']) document.getElementById(t).hidden = t !== id;
   document.documentElement.classList.remove('verificando');
@@ -61,11 +89,11 @@ function filiaisDosItens() {
 
 function preencherObras() {
   const select = document.getElementById('obra-dados');
-  const escolhida = select.value || papelDados?.filial || '';
+  const escolhida = select.value || obraDasConfiguracoes() || papelDados?.filial || '';
   const filiais = filiaisDosItens();
   select.innerHTML = filiais.map(f => `<option value="${hd(f.id)}">${hd(f.id)} · ${hd(f.nome)}</option>`).join('');
   select.value = filiais.some(f => f.id === escolhida) ? escolhida : (filiais[0]?.id || '');
-  document.getElementById('campo-obra-dados').hidden = filiais.length <= 1;
+  select.dataset.atual = select.value;
 }
 
 function descreverVersao(i) {
@@ -74,26 +102,111 @@ function descreverVersao(i) {
   return String(i.versao);
 }
 
-function renderizarDados() {
-  const filial = filialEscolhida();
-  const lista = itensDados.filter(i => i.filial_id === filial);
-  document.getElementById('contagem-dados').textContent = lista.length ? `${lista.length} arquivos` : '';
-  document.getElementById('corpo-dados').innerHTML = lista.map(i => `
-    <tr>
-      <td class="col-gestor"><b>${hd(i.rotulo)}</b><div class="email-gestor">${hd(i.nome)}${i.tipo === 'mapa' && i.linhas ? ` · grade ${i.linhas} x ${i.colunas}` : ''}</div></td>
-      <td data-rotulo="Tipo">${i.tipo === 'mapa' ? 'Mapa (.zip)' : 'CSV'}</td>
-      <td data-rotulo="Versão"><span class="selo-situacao ${i.versao == null ? 'aviso' : 'ok'}">${hd(descreverVersao(i))}</span></td>
-      <td data-rotulo="Atualizado">${i.atualizado_em ? `${formatarDataHora(i.atualizado_em)}${i.atualizado_por ? `<div class="email-gestor">por ${hd(i.atualizado_por)}</div>` : ''}` : '—'}</td>
-      <td class="col-acoes-usuario">
-        <div class="acoes-usuario">
-          ${i.arquivo ? `<a class="botao-editar-registro" href="${hd(urlPublicaDosDados(i.arquivo))}" download>Baixar atual</a>` : ''}
-          ${i.tipo === 'mapa'
-            ? `<button type="button" class="botao-editar-registro" data-gerar-pdf="${hd(i.nome)}">Gerar do PDF</button>`
-            : `<button type="button" class="botao-editar-registro" data-editar-csv="${hd(i.nome)}">Editar</button>`}
-          <button type="button" class="botao-editar-registro" data-enviar="${hd(i.nome)}">Enviar novo</button>
+function seloDaVersao(i) {
+  if (i.versao == null) return `<span class="cfg-selo aviso">${i.tipo === 'mapa' ? 'não enviado' : 'a do app'}</span>`;
+  return `<span class="cfg-selo ok">versão ${hd(i.versao)}</span>`;
+}
+
+function quandoAtualizou(i) {
+  if (!i.atualizado_em) return '';
+  return `${formatarQuando(i.atualizado_em)}${i.atualizado_por ? ` · por ${i.atualizado_por}` : ''}`;
+}
+
+function botoesDeArquivo(i, nome, editando) {
+  return `
+    <button type="button" class="cfg-botao so-icone" data-enviar="${hd(i.nome)}" aria-label="Enviar ${i.tipo === 'mapa' ? '.zip novo' : 'arquivo novo'}: ${hd(nome)}" title="${editando ? 'Feche o editor para enviar outro arquivo' : `Enviar ${i.tipo === 'mapa' ? '.zip' : 'arquivo'} novo`}"${editando ? ' disabled' : ''}>${icone('enviar')}</button>
+    ${i.arquivo ? `<a class="cfg-botao so-icone" href="${hd(urlPublicaDosDados(i.arquivo))}" download aria-label="Baixar o atual: ${hd(nome)}" title="Baixar o atual">${icone('baixar')}</a>` : ''}`;
+}
+
+function cartaoDaTabela(i) {
+  const t = TABELAS_DA_OBRA[i.nome];
+  const editando = editorCsv.item?.nome === i.nome && editorCsv.item?.filial_id === i.filial_id;
+  return `
+    <article class="cfg-cartao cfg-tabela-cartao${editando ? ' ativo' : ''}">
+      <div class="cfg-tabela-topo">
+        <span class="cfg-tabela-icone ${t.cor}">${icone(t.icone, 20)}</span>
+        <div><h2>${hd(i.rotulo)}</h2><span class="cfg-sub">${hd(i.nome)}</span></div>
+        ${seloDaVersao(i)}
+      </div>
+      <p>${t.texto}</p>
+      <p class="cfg-colunas-csv">Colunas: <span>${t.colunas}</span></p>
+      <div class="cfg-tabela-acoes">
+        <span>${hd(quandoAtualizou(i))}</span>
+        <button type="button" class="cfg-botao menor${editando ? ' ativo' : ''}" data-editar-csv="${hd(i.nome)}" aria-pressed="${editando}">${editando ? 'Editando' : 'Editar'}</button>
+        ${botoesDeArquivo(i, i.rotulo, editando)}
+      </div>
+    </article>`;
+}
+
+function cartaoDoMapa(i) {
+  const titulo = tituloDoMapa(i.rotulo, i.nome);
+  const miniatura = i.filial_id === FILIAL_DAS_MINIATURAS
+    ? `img/mapas/mini/${encodeURIComponent(semAcento(i.nome))}.webp` : '';
+  const semImagem = `<span class="cfg-sem-imagem"${miniatura ? ' hidden' : ''}>${icone('mapa', 30)}Sem imagem de visão geral</span>`;
+  return `
+    <li class="cfg-cartao cfg-mapa">
+      <div class="cfg-mapa-imagem${miniatura ? '' : ' vazia'}">
+        ${miniatura ? `<img src="${hd(miniatura)}" alt="Visão geral do mapa: ${hd(titulo)}" loading="lazy" decoding="async">` : ''}${semImagem}
+        ${i.linhas && i.colunas ? `<span class="cfg-grade-mapa">grade ${hd(i.linhas)} x ${hd(i.colunas)}</span>` : ''}
+      </div>
+      <div class="cfg-mapa-texto">
+        <div class="cfg-mapa-titulo"><h2>${hd(titulo)}</h2>${seloDaVersao(i)}</div>
+        <span class="cfg-sub">${hd([i.nome, quandoAtualizou(i)].filter(Boolean).join(' · '))}</span>
+        <div class="cfg-mapa-acoes">
+          <button type="button" class="cfg-botao menor" data-gerar-pdf="${hd(i.nome)}" aria-label="Gerar mapa: ${hd(titulo)}">Gerar mapa</button>
+          ${botoesDeArquivo(i, titulo, false)}
         </div>
-      </td>
-    </tr>`).join('') || '<tr><td colspan="5" class="vazio">Nenhum arquivo para esta obra.</td></tr>';
+      </div>
+    </li>`;
+}
+
+function itensDaObra(tipo) {
+  const filial = filialEscolhida();
+  return itensDados.filter(i => i.filial_id === filial && i.tipo === tipo);
+}
+
+function atualizarEstadoDosDados() {
+  document.getElementById('texto-aba-dados').textContent = TEXTOS_DAS_ABAS_DE_DADOS[abaDosDados];
+  if (!dadosAtualizadosAs) return;
+  const mapas = itensDaObra('mapa').length;
+  document.getElementById('status-dados').textContent = abaDosDados === 'mapas'
+    ? `${mapas} ${mapas === 1 ? 'mapa' : 'mapas'} · atualizado às ${dadosAtualizadosAs}`
+    : `Atualizado às ${dadosAtualizadosAs}`;
+}
+
+function renderizarTabelas() {
+  document.getElementById('lista-tabelas').innerHTML = itensDaObra('csv').filter(i => TABELAS_DA_OBRA[i.nome]).map(cartaoDaTabela).join('')
+    || '<div class="cfg-vazio">Nenhuma tabela para esta obra.</div>';
+}
+
+function renderizarDados() {
+  renderizarTabelas();
+  document.getElementById('lista-mapas').innerHTML = itensDaObra('mapa').map(cartaoDoMapa).join('')
+    || '<li class="cfg-vazio">Esta obra ainda não tem mapas na configuração. O ADMapp cadastra na aba Obras, em Configuração avançada.</li>';
+  atualizarEstadoDosDados();
+}
+
+function aoTrocarDeObra() {
+  const select = document.getElementById('obra-dados');
+  if (editorCsv.item && !fecharEditorCsv()) {
+    select.value = select.dataset.atual;
+    return;
+  }
+  select.dataset.atual = select.value;
+  guardarObraDasConfiguracoes(select.value);
+  renderizarDados();
+}
+
+function aoClicarNosDados(e) {
+  const gerar = e.target.closest('button[data-gerar-pdf]');
+  const editar = e.target.closest('button[data-editar-csv]');
+  const enviar = e.target.closest('button[data-enviar]');
+  const nome = gerar?.dataset.gerarPdf ?? editar?.dataset.editarCsv ?? enviar?.dataset.enviar;
+  const item = nome === undefined ? null : itemPorNome(nome);
+  if (!item) return;
+  if (gerar) abrirMapaPdf(item);
+  else if (editar) abrirEditorCsv(item);
+  else abrirEnvio(item);
 }
 
 function urlPublicaDosDados(arquivo) {
@@ -106,14 +219,15 @@ async function carregarDados() {
   const { data, error } = await sb.rpc('dados_da_obra_painel');
   if (error) {
     status.textContent = '';
-    document.getElementById('corpo-dados').innerHTML =
-      `<tr><td colspan="5" class="vazio">Falha ao carregar: ${hd(textoDoErroDados(error))}</td></tr>`;
+    const texto = `Falha ao carregar: ${hd(textoDoErroDados(error))}`;
+    document.getElementById('lista-tabelas').innerHTML = `<div class="cfg-vazio">${texto}</div>`;
+    document.getElementById('lista-mapas').innerHTML = `<li class="cfg-vazio">${texto}</li>`;
     return;
   }
   itensDados = data || [];
+  dadosAtualizadosAs = horaDeAgora();
   preencherObras();
   renderizarDados();
-  status.textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR');
 }
 
 function itemPorNome(nome) {
@@ -165,20 +279,29 @@ function trechoDaLinha(nome, c) {
   return String((nome === 'SevNotaveis.csv' ? c[3] : c[0]) || '').trim();
 }
 
-function problemasDaLinha(nome, c) {
+function problemasDasCelulas(nome, c) {
+  if (c.length < 4) return [{ coluna: -1, texto: `só ${c.length} coluna(s)` }];
   const problemas = [];
-  if (c.length < 4) return [`só ${c.length} coluna(s)`];
-  if (!trechoDaLinha(nome, c) && nome !== 'SevNotaveis.csv') problemas.push('trecho vazio');
+  const incluir = (coluna, texto) => problemas.push({ coluna, texto });
   if (nome === 'SevNotaveis.csv') {
-    if (!c[0].trim() || !c[1].trim()) problemas.push('atividade ou serviço vazio');
-  } else {
-    if (!/^\s*\d+\s*$/.test(c[1])) problemas.push(`estaca "${c[1]}" não é número inteiro`);
-    if (nome === 'estacas_coords.csv' && (Number.isNaN(numeroDoCsv(c[2])) || Number.isNaN(numeroDoCsv(c[3])))) {
-      problemas.push(`UTM E/N "${c[2]}" / "${c[3]}" não é número`);
-    }
-    if (nome === 'KMxEst.csv' && c[2].trim() && Number.isNaN(numeroDoCsv(c[2]))) problemas.push(`KM "${c[2]}" não é número`);
+    if (!c[0].trim()) incluir(0, 'sem atividade');
+    if (!c[1].trim()) incluir(1, 'sem serviço notável');
+    if (!c[3].trim()) incluir(3, 'sem trecho');
+    return problemas;
+  }
+  if (!c[0].trim()) incluir(0, 'sem trecho');
+  if (!c[1].trim()) incluir(1, 'sem estaca');
+  if (nome === 'estacas_coords.csv') {
+    if (Number.isNaN(numeroDoCsv(c[2]))) incluir(2, c[2].trim() ? `UTM E "${c[2]}" não é número` : 'sem UTM E');
+    if (Number.isNaN(numeroDoCsv(c[3]))) incluir(3, c[3].trim() ? `UTM N "${c[3]}" não é número` : 'sem UTM N');
+  } else if (c[2].trim() && Number.isNaN(numeroDoCsv(c[2]))) {
+    incluir(2, `KM "${c[2]}" não é número`);
   }
   return problemas;
+}
+
+function problemasDaLinha(nome, c) {
+  return problemasDasCelulas(nome, c).map(p => p.texto);
 }
 
 async function validarCsv(arquivo, nome) {
@@ -426,20 +549,11 @@ async function confirmarEnvio() {
   }
 }
 
-function prepararTelaDados() {
-  const obra = papelDados.papel === 'obra';
-  const titulo = obra ? `Dados da obra ${papelDados.filial}` : 'Dados das obras · ADMapp';
-  document.getElementById('titulo-dados').textContent = titulo;
-  document.title = `${titulo} · Painel RDO cbm`;
-  document.getElementById('link-gestao').hidden = papelDados.permissoes?.usuarios !== true;
-  const aviso = document.getElementById('aviso-papel');
-  aviso.hidden = false;
-  aviso.textContent = obra
-    ? `Aqui você pode mudar e ajustar os dados de entrada do app da obra ${papelDados.filial}${papelDados.filial_nome ? ` · ${papelDados.filial_nome}` : ''}: serviços, estacas, KM e mapas. As alterações valem somente para esta obra.`
-    : 'Aqui você pode mudar e ajustar os dados de entrada do app de cada obra: serviços, estacas, KM e mapas. Escolha a obra; as alterações valem somente para ela, sem afetar as demais.';
-}
-
 async function iniciarPaginaDados() {
+  iniciarAbas(['servicos', 'mapas'], (aba) => {
+    abaDosDados = aba;
+    atualizarEstadoDosDados();
+  });
   const acesso = await entrarNaPaginaRestrita({
     mostrarTela: mostrarTelaDados,
     permissao: 'dados',
@@ -447,30 +561,21 @@ async function iniciarPaginaDados() {
   });
   if (!acesso) return;
   papelDados = acesso.papel;
-  prepararTelaDados();
+  prepararTopoDasConfiguracoes(acesso);
   mostrarTelaDados('pagina-admin');
   await carregarDados();
 }
 
-document.getElementById('obra-dados').addEventListener('change', renderizarDados);
-document.getElementById('corpo-dados').addEventListener('click', (e) => {
-  const gerar = e.target.closest('button[data-gerar-pdf]');
-  if (gerar) {
-    const item = itemPorNome(gerar.dataset.gerarPdf);
-    if (item) abrirMapaPdf(item);
-    return;
-  }
-  const editar = e.target.closest('button[data-editar-csv]');
-  if (editar) {
-    const item = itemPorNome(editar.dataset.editarCsv);
-    if (item) abrirEditorCsv(item);
-    return;
-  }
-  const botao = e.target.closest('button[data-enviar]');
-  if (!botao) return;
-  const item = itemPorNome(botao.dataset.enviar);
-  if (item) abrirEnvio(item);
-});
+document.getElementById('obra-dados').addEventListener('change', aoTrocarDeObra);
+document.getElementById('lista-tabelas').addEventListener('click', aoClicarNosDados);
+document.getElementById('lista-mapas').addEventListener('click', aoClicarNosDados);
+document.getElementById('lista-mapas').addEventListener('error', (e) => {
+  const caixa = e.target.closest('.cfg-mapa-imagem');
+  if (!caixa || e.target.tagName !== 'IMG') return;
+  e.target.remove();
+  caixa.classList.add('vazia');
+  caixa.querySelector('.cfg-sem-imagem').hidden = false;
+}, true);
 document.getElementById('arquivo-envio').addEventListener('change', aoEscolherArquivo);
 document.getElementById('confirmar-envio').addEventListener('click', confirmarEnvio);
 document.getElementById('cancelar-envio').addEventListener('click', () => {
@@ -480,4 +585,4 @@ document.getElementById('dialogo-envio').addEventListener('cancel', (e) => { if 
 document.getElementById('botao-tema').addEventListener('click', alternarTema);
 document.getElementById('botao-sair').addEventListener('click', sairDaPaginaRestrita);
 
-iniciarPaginaDados();
+window.addEventListener('DOMContentLoaded', iniciarPaginaDados);

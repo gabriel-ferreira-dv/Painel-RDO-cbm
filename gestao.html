@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
-<title>Gestão · Painel RDO cbm</title>
+<title>Configurações · Painel RDO cbm</title>
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/favicon-192.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/estilo.css">
 <link rel="stylesheet" href="css/visual.css">
+<link rel="stylesheet" href="css/configuracoes.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -31,153 +32,277 @@
   </div>
 </div>
 
-<div id="pagina-admin" class="moldura moldura-solta" hidden>
-  <nav class="trilho" aria-label="Páginas do painel">
+<div id="pagina-admin" class="moldura moldura-solta pagina-config" hidden>
+  <nav class="trilho" aria-label="Navegação principal">
     <span class="trilho-logo"><img src="img/icone-branco.png" alt=""></span>
     <a class="trilho-pagina" href="index.html" title="Painel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/></svg><span>Painel</span></a>
+    <a class="trilho-pagina ativo" id="link-config" href="gestao.html" title="Configurações" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg><span>Config.</span></a>
     <div class="trilho-rodape">
-      <a class="trilho-pagina" href="movimentacoes.html" title="Movimentações"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Movim.</span></a>
-      <a class="trilho-pagina ativo" href="gestao.html" title="Gestão" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 3.5a4 4 0 0 1 0 8M22 21v-1a5 5 0 0 0-3.5-4.8"/></svg><span>Gestão</span></a>
-      <a class="trilho-pagina" id="link-dados" href="dados_obra.html" title="Dados da obra" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><span>Dados</span></a>
       <button type="button" class="trilho-sair" id="botao-sair" title="Sair"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Sair</span></button>
     </div>
   </nav>
-  <header class="topo">
-    <div class="marca">
-      <img class="logo-completa" src="img/icone-branco.png" alt="Construtora Barbosa Mello">
-      <img class="logo-icone" src="img/icone-branco.png" alt="Barbosa Mello">
-      <h1 id="titulo-gestao">Gestão do painel</h1>
+  <header class="topo cfg-topo">
+    <div class="cfg-titulo">
+      <h1>Configurações</h1>
+      <span class="cfg-papel" id="selo-papel" hidden></span>
     </div>
     <div class="usuario">
-      <button class="sair" id="botao-tema" title="Alternar tema claro/escuro"></button>
+      <button type="button" class="sair cfg-tema" id="botao-tema" data-icone></button>
+      <span class="cfg-usuario" id="usuario-topo" hidden><span class="cfg-avatar forte" aria-hidden="true"></span><span class="cfg-usuario-nome"></span></span>
     </div>
   </header>
 
-  <main>
-    <section>
-      <h2>Resumo</h2>
-      <p class="aviso-papel" id="aviso-papel" hidden></p>
-      <div class="grade-kpi">
-        <div class="kpi"><div class="valor" id="kpi-contas">—</div><div class="rotulo">contas</div></div>
-        <div class="kpi"><div class="valor" id="kpi-app">—</div><div class="rotulo">usam o app</div></div>
-        <div class="kpi"><div class="valor" id="kpi-painel">—</div><div class="rotulo">acessam o painel</div></div>
-        <div class="kpi alerta"><div class="valor" id="kpi-pendentes">—</div><div class="rotulo">bloqueados ou sem acesso</div></div>
-      </div>
-    </section>
+  <main class="cfg-main">
+    <nav class="cfg-abas" aria-label="Seções das configurações">
+      <a href="gestao.html#usuarios" data-aba="usuarios" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 3.5a4 4 0 0 1 0 8M22 21v-1a5 5 0 0 0-3.5-4.8"/></svg>Usuários</a>
+      <a href="gestao.html#obras" data-aba="obras"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg>Obras</a>
+      <a href="dados_obra.html#servicos" data-aba="servicos" data-permissao="dados" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg>Serviços e estacas</a>
+      <a href="dados_obra.html#mapas" data-aba="mapas" data-permissao="dados" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg>Mapas</a>
+      <a href="movimentacoes.html" data-aba="movimentacoes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Movimentações</a>
+    </nav>
 
-    <section>
-      <h2>Usuários</h2>
-      <div class="barra-filtros barra-gestao">
-        <div class="campo campo-busca">
-          <label for="busca-usuario">Buscar</label>
-          <input type="search" id="busca-usuario" placeholder="Nome, e-mail ou matrícula" autocomplete="off">
-        </div>
-        <div class="campo" id="campo-filtro-filial">
-          <label for="filtro-filial-usuario">Filial</label>
-          <select id="filtro-filial-usuario"><option value="">Todas</option></select>
-        </div>
-        <div class="campo">
-          <label for="filtro-acesso-usuario">Acesso</label>
-          <select id="filtro-acesso-usuario">
-            <option value="">Todos</option>
-            <option value="app">Usa o app</option>
-            <option value="supervisor">Supervisores</option>
-            <option value="painel">Acessa o painel</option>
-            <option value="admin">Administradores</option>
-            <option value="trocar">Troca de senha pendente</option>
-            <option value="bloqueado">Bloqueados</option>
-            <option value="sem">Sem acesso</option>
-          </select>
-        </div>
-        <button type="button" class="secundario botao-pdf" id="botao-novo-usuario">+ Novo usuário</button>
-        <span class="status-atualizacao" id="status-gestao"></span>
-      </div>
-      <div class="secao">
-        <h2>Contas <span class="contagem" id="contagem-usuarios"></span></h2>
-        <div class="wrap-tabela">
-          <table class="tabela-atividades tabela-admin tabela-usuarios">
-            <thead>
-              <tr>
-                <th>Usuário</th>
-                <th>Matrícula</th>
-                <th>Acessos</th>
-                <th>Filial</th>
-                <th>Último login</th>
-                <th>Situação</th>
-                <th><span class="sr-only">Ações</span></th>
-              </tr>
-            </thead>
-            <tbody id="corpo-usuarios">
-              <tr><td colspan="7" class="carregando">Carregando…</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+    <div class="cfg-aba" id="aba-usuarios">
+      <div class="cfg-colunas">
+        <section class="cfg-usuarios-lista" aria-labelledby="titulo-contas">
+          <h2 class="sr-only" id="titulo-contas">Contas</h2>
+          <div class="cfg-ferramentas">
+            <label class="cfg-busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="sr-only">Buscar conta</span><input type="search" id="busca-usuario" placeholder="Nome, e-mail ou matrícula" autocomplete="off"></label>
+            <label class="cfg-seletor" id="campo-filtro-filial">Obra<select id="filtro-filial-usuario"><option value="">Todas</option></select></label>
+            <button type="button" class="cfg-botao principal" id="botao-novo-usuario"><svg class="cfg-icone" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Novo usuário</button>
+          </div>
+          <fieldset class="cfg-filtros" id="filtros-acesso" aria-label="Filtrar por acesso"></fieldset>
+          <div class="cfg-cartao cfg-cartao-tabela">
+            <div class="cfg-rolagem">
+              <table class="cfg-tabela cfg-tabela-usuarios">
+                <thead>
+                  <tr>
+                    <th scope="col">Usuário</th>
+                    <th scope="col">Acessos</th>
+                    <th scope="col">Último login</th>
+                    <th scope="col">Situação</th>
+                    <th scope="col"><span class="sr-only">Ações</span></th>
+                  </tr>
+                </thead>
+                <tbody id="corpo-usuarios">
+                  <tr><td colspan="5" class="carregando">Carregando…</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="cfg-rodape-tabela">
+              <span id="contagem-usuarios" role="status"></span>
+              <button type="button" class="cfg-botao menor" id="mais-usuarios" hidden>Mostrar mais</button>
+            </div>
+          </div>
+        </section>
 
-    <section>
-      <h2>Filiais</h2>
-      <div class="secao">
-        <h2>Obras cadastradas <span class="contagem" id="contagem-filiais"></span></h2>
-        <p class="pdf-explicacao" id="explicacao-filiais">Cada pessoa do app pertence a uma filial e só vê e grava dados dela. Gestor do painel sem filial vê todas. Em cada obra, você decide o que o ADM da obra pode fazer.</p>
-        <div class="grade-filiais" id="lista-filiais"><div class="carregando">Carregando…</div></div>
-        <button type="button" class="expandir" id="botao-nova-filial">+ Nova filial</button>
+        <section class="cfg-cartao cfg-edicao" id="painel-usuario" aria-labelledby="titulo-edicao" hidden>
+          <div class="cfg-edicao-topo">
+            <span class="cfg-avatar forte" id="avatar-edicao" aria-hidden="true"></span>
+            <div>
+              <h2 id="titulo-edicao" tabindex="-1"></h2>
+              <p id="info-edicao"></p>
+            </div>
+            <button type="button" class="cfg-botao so-icone" id="fechar-usuario" aria-label="Fechar edição"><svg class="cfg-icone" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          </div>
+          <form id="form-usuario" autocomplete="off" novalidate>
+            <div class="cfg-grade">
+              <div class="cfg-campo largo"><label for="us-nome">Nome completo</label><input id="us-nome" maxlength="120"></div>
+              <div class="cfg-campo largo"><label for="us-email">E-mail</label><input id="us-email" type="email" maxlength="160"></div>
+            </div>
+
+            <div class="cfg-bloco">
+              <div class="cfg-linha-chave">
+                <div><h3>App RDO</h3><p>Registra atividades e fotos no celular</p></div>
+                <button type="button" class="cfg-chave" role="switch" id="us-app" aria-checked="true" aria-label="Usa o app RDO"></button>
+              </div>
+              <div class="cfg-bloco-campos" id="campos-app">
+                <div class="cfg-grade">
+                  <div class="cfg-campo"><label for="us-matricula">Matrícula</label><input id="us-matricula" inputmode="numeric" maxlength="20" placeholder="ex.: 051395"></div>
+                  <div class="cfg-campo"><label for="us-filial">Obra</label><select id="us-filial"></select></div>
+                </div>
+                <fieldset class="cfg-grupo">
+                  <legend class="cfg-rotulo">Função no app</legend>
+                  <div class="cfg-segmentos" id="us-funcao">
+                    <button type="button" data-valor="encarregado" aria-pressed="true">Encarregado</button>
+                    <button type="button" data-valor="supervisor" aria-pressed="false">Supervisor</button>
+                  </div>
+                </fieldset>
+              </div>
+            </div>
+
+            <div class="cfg-bloco">
+              <div class="cfg-linha-chave">
+                <div><h3>Painel de gestão</h3><p>Acompanha os registros pelo navegador</p></div>
+                <button type="button" class="cfg-chave" role="switch" id="us-painel" aria-checked="false" aria-label="Acessa o painel de gestão"></button>
+              </div>
+              <div class="cfg-bloco-campos" id="campos-painel">
+                <div class="cfg-campo"><label for="us-filial-painel">Dados que vê no painel</label><select id="us-filial-painel"></select></div>
+                <fieldset class="cfg-grupo" id="campo-admin">
+                  <legend class="cfg-rotulo">Administração</legend>
+                  <div class="cfg-segmentos" id="us-admin">
+                    <button type="button" data-valor="" aria-pressed="true">Nenhuma</button>
+                    <button type="button" data-valor="obra" aria-pressed="false">ADM da obra</button>
+                    <button type="button" data-valor="geral" aria-pressed="false">ADMapp</button>
+                  </div>
+                  <p class="cfg-dica">ADM da obra administra só a obra escolhida acima. ADMapp é o gestor geral, com todas as obras.</p>
+                </fieldset>
+              </div>
+            </div>
+
+            <p class="cfg-dica" id="aviso-usuario" hidden></p>
+            <div class="cfg-acoes-conta" id="acoes-conta">
+              <button type="button" class="cfg-botao medio" id="senha-usuario"><svg class="cfg-icone" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2"/></svg>Gerar senha provisória</button>
+              <button type="button" class="cfg-botao medio perigo" id="bloquear-usuario"><svg class="cfg-icone" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg><span>Bloquear conta</span></button>
+            </div>
+            <p class="cfg-erro" id="erro-usuario" role="alert" hidden></p>
+            <div class="cfg-edicao-rodape">
+              <button type="button" class="cfg-botao" id="cancelar-usuario">Cancelar</button>
+              <button type="submit" class="cfg-botao principal" id="salvar-usuario">Salvar</button>
+            </div>
+          </form>
+        </section>
       </div>
-    </section>
+    </div>
+
+    <div class="cfg-aba" id="aba-obras" hidden>
+      <div class="cfg-colunas">
+        <section class="cfg-obras-lista" aria-labelledby="titulo-lista-obras">
+          <div class="cfg-obras-topo">
+            <h2 id="titulo-lista-obras">Obras cadastradas <span id="contagem-filiais"></span></h2>
+            <button type="button" class="cfg-botao menor claro" id="botao-nova-filial"><svg class="cfg-icone" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova obra</button>
+          </div>
+          <ul class="cfg-obras" id="lista-filiais"><li class="cfg-vazio">Carregando…</li></ul>
+          <p class="cfg-nota" id="nota-obras">Uma obra nova pode copiar a configuração de outra (vias, trechos, fuso e mapas) e ajustar só o que muda.</p>
+        </section>
+
+        <section class="cfg-cartao cfg-obra-detalhe" id="detalhe-obra" aria-labelledby="titulo-obra" hidden>
+          <form id="form-filial" autocomplete="off" novalidate>
+            <div class="cfg-obra-titulo">
+              <span class="cfg-codigo" id="codigo-obra"></span>
+              <h2 id="titulo-obra" tabindex="-1"></h2>
+            </div>
+
+            <section class="cfg-parte" aria-labelledby="sec-identificacao">
+              <div class="cfg-parte-texto">
+                <h3 id="sec-identificacao">Identificação</h3>
+                <p>O código é o da filial e não muda depois de criado.</p>
+              </div>
+              <div class="cfg-parte-campos">
+                <div class="cfg-grade">
+                  <div class="cfg-campo"><label for="ob-codigo">Código da filial</label><input id="ob-codigo" maxlength="30" placeholder="ex.: 010152"></div>
+                  <div class="cfg-campo"><label for="ob-nome">Nome da obra</label><input id="ob-nome" maxlength="120" placeholder="ex.: Obra BR-101 Norte"></div>
+                  <div class="cfg-campo largo" id="campo-copiar-config"><label for="ob-copiar">Copiar a configuração de</label><select id="ob-copiar"></select></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="cfg-parte" id="parte-pessoas" aria-labelledby="sec-pessoas">
+              <div class="cfg-parte-texto">
+                <h3 id="sec-pessoas">Quem usa esta obra</h3>
+                <p>Cada pessoa do app só vê e grava dados da própria obra.</p>
+              </div>
+              <div class="cfg-parte-campos linha">
+                <span class="cfg-numero"><strong id="ob-pessoas">—</strong><span>pessoas no app</span></span>
+                <span class="cfg-numero"><strong id="ob-gestores">—</strong><span>gestores só desta obra</span></span>
+                <span class="cfg-numero" id="numero-adms"><strong id="ob-adms">—</strong><span id="rotulo-adms">ADM da obra</span></span>
+                <a class="cfg-link" id="ver-usuarios-obra" href="#usuarios">Ver usuários da obra</a>
+              </div>
+            </section>
+
+            <section class="cfg-parte" aria-labelledby="sec-adm">
+              <div class="cfg-parte-texto">
+                <h3 id="sec-adm">O que o ADM desta obra pode fazer</h3>
+                <p id="texto-permissoes">Vale para quem tem Administração = ADM da obra.</p>
+              </div>
+              <div class="cfg-parte-campos">
+                <ul class="cfg-permissoes">
+                  <li class="cfg-linha-chave">
+                    <span><b id="rotulo-perm-usuarios">Gerenciar os usuários da obra</b><span class="cfg-sub">Criar, editar, gerar senha provisória e bloquear</span></span>
+                    <button type="button" class="cfg-chave" role="switch" id="ob-perm-usuarios" aria-checked="false" aria-labelledby="rotulo-perm-usuarios"></button>
+                  </li>
+                  <li class="cfg-linha-chave">
+                    <span><b id="rotulo-perm-registros">Corrigir e excluir registros e fotos</b><span class="cfg-sub">O que é excluído vai para a lixeira e pode ser restaurado</span></span>
+                    <button type="button" class="cfg-chave" role="switch" id="ob-perm-registros" aria-checked="false" aria-labelledby="rotulo-perm-registros"></button>
+                  </li>
+                  <li class="cfg-linha-chave">
+                    <span><b id="rotulo-perm-dados">Atualizar serviços, estacas, KM e mapas</b><span class="cfg-sub">Libera as abas Serviços e estacas e Mapas para o ADM da obra</span></span>
+                    <button type="button" class="cfg-chave" role="switch" id="ob-perm-dados" aria-checked="false" aria-labelledby="rotulo-perm-dados"></button>
+                  </li>
+                </ul>
+              </div>
+            </section>
+
+            <section class="cfg-parte" id="parte-local" aria-labelledby="sec-local">
+              <div class="cfg-parte-texto">
+                <h3 id="sec-local">Local dos registros</h3>
+                <p>Como o app pede o local: KM, via e estaca. Os nomes dos trechos são os mesmos das tabelas da obra.</p>
+              </div>
+              <div class="cfg-parte-campos pilha">
+                <div class="cfg-linha-chave">
+                  <span><b id="rotulo-usa-km">Esta obra usa KM</b><span class="cfg-sub">Desligado, o encarregado registra só o trecho e a estaca</span></span>
+                  <button type="button" class="cfg-chave" role="switch" id="ob-usa-km" aria-checked="true" aria-labelledby="rotulo-usa-km"></button>
+                </div>
+                <fieldset class="cfg-vias" id="campos-vias">
+                  <legend>Vias</legend>
+                  <div class="cfg-grade">
+                    <div class="cfg-campo"><label for="ob-via-1">Primeira série</label><input id="ob-via-1" maxlength="60"></div>
+                    <div class="cfg-campo"><label for="ob-via-2">Segunda série</label><input id="ob-via-2" maxlength="60"></div>
+                    <div class="cfg-campo"><label for="ob-via-inicio">Segunda série a partir da estaca</label><input id="ob-via-inicio" inputmode="numeric" maxlength="9"></div>
+                    <div class="cfg-campo"><label for="ob-via-deslocamento">Deslocamento</label><input id="ob-via-deslocamento" inputmode="numeric" maxlength="9"></div>
+                  </div>
+                </fieldset>
+                <div class="cfg-trechos-grupo">
+                  <span id="rotulo-sem-via">Trechos sem via</span>
+                  <ul class="cfg-trechos" data-lista="trechos_sem_via" aria-labelledby="rotulo-sem-via"></ul>
+                </div>
+                <div class="cfg-trechos-grupo">
+                  <span id="rotulo-sem-estaca">Trechos sem estaca</span>
+                  <ul class="cfg-trechos" data-lista="trechos_sem_estaca" aria-labelledby="rotulo-sem-estaca"></ul>
+                </div>
+                <datalist id="trechos-da-obra"></datalist>
+                <div class="cfg-grade">
+                  <div class="cfg-campo"><label for="ob-fuso">Fuso UTM (SIRGAS 2000)</label><select id="ob-fuso"></select></div>
+                  <div class="cfg-campo"><label for="ob-hemisferio">Hemisfério</label><select id="ob-hemisferio"><option value="sul">Sul</option><option value="norte">Norte</option></select></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="cfg-parte" id="parte-mapas" aria-labelledby="sec-mapas">
+              <div class="cfg-parte-texto">
+                <h3 id="sec-mapas">Mapas da obra</h3>
+                <p>As imagens ficam na aba Mapas. A grade e a área de cada mapa ficam na configuração avançada.</p>
+              </div>
+              <div class="cfg-parte-campos linha">
+                <span id="ob-mapas"></span>
+                <a class="cfg-link" id="abrir-mapas-obra" href="dados_obra.html#mapas">Abrir a aba Mapas</a>
+              </div>
+            </section>
+
+            <details class="cfg-detalhes cfg-json-parte" id="parte-json">
+              <summary>Configuração avançada (JSON)</summary>
+              <p class="cfg-dica">É a configuração que o app baixa. Os campos acima editam este mesmo conteúdo; mexa aqui só no que não tem campo.</p>
+              <textarea class="cfg-json" id="ob-config" rows="14" spellcheck="false" aria-label="Configuração da obra em JSON"></textarea>
+            </details>
+
+            <p class="cfg-erro" id="erro-filial" role="alert" hidden></p>
+            <div class="cfg-salvar" id="rodape-obra">
+              <span id="estado-obra"></span>
+              <button type="button" class="cfg-botao" id="descartar-filial">Descartar</button>
+              <button type="submit" class="cfg-botao principal" id="salvar-filial">Salvar obra</button>
+            </div>
+          </form>
+        </section>
+      </div>
+    </div>
   </main>
+
+  <div class="cfg-menu" id="menu-usuario" role="menu" hidden></div>
 
   <footer class="rodape">
     <span>Desenvolvido por <strong>Gabriel Ferreira</strong></span>
-    <span>Página restrita ao administrador</span>
+    <span>Página restrita aos administradores</span>
   </footer>
 </div>
-
-<dialog id="dialogo-usuario" class="dialogo-pdf dialogo-editar" aria-labelledby="titulo-dialogo-usuario">
-  <h2 id="titulo-dialogo-usuario">Novo usuário</h2>
-  <p class="pdf-explicacao" id="info-dialogo-usuario"></p>
-  <form id="form-usuario" autocomplete="off">
-    <div class="grade-editar">
-      <div class="campo largo"><label for="us-nome">Nome completo</label><input id="us-nome" required maxlength="120"></div>
-      <div class="campo largo"><label for="us-email">E-mail</label><input id="us-email" type="email" required maxlength="160"></div>
-    </div>
-
-    <fieldset class="bloco-acesso">
-      <legend><label><input type="checkbox" id="us-app"> Usa o app RDO</label></legend>
-      <div class="grade-editar" id="campos-app">
-        <div class="campo"><label for="us-matricula">Matrícula</label><input id="us-matricula" inputmode="numeric" maxlength="20" placeholder="ex.: 051395"></div>
-        <div class="campo"><label for="us-filial">Filial</label><select id="us-filial"></select></div>
-        <div class="campo largo">
-          <span class="rotulo-campo">Função no app</span>
-          <div class="opcoes-linha">
-            <label><input type="radio" name="us-funcao" value="encarregado" checked> Encarregado</label>
-            <label><input type="radio" name="us-funcao" value="supervisor"> Supervisor</label>
-          </div>
-        </div>
-      </div>
-    </fieldset>
-
-    <fieldset class="bloco-acesso">
-      <legend><label><input type="checkbox" id="us-painel"> Acessa o painel de gestão</label></legend>
-      <div class="grade-editar" id="campos-painel">
-        <div class="campo largo"><label for="us-filial-painel">Dados que vê no painel</label><select id="us-filial-painel"></select></div>
-        <div class="campo largo" id="campo-admin">
-          <label for="us-admin">Administração</label>
-          <select id="us-admin">
-            <option value="">Nenhuma</option>
-            <option value="obra">ADM da obra (administra só a filial escolhida acima)</option>
-            <option value="geral">ADMapp (gestor geral, todas as filiais)</option>
-          </select>
-        </div>
-      </div>
-    </fieldset>
-  </form>
-  <p class="aviso-edicao" id="aviso-usuario"></p>
-  <div class="erro-acesso pdf-erro" id="erro-usuario" hidden></div>
-  <div class="pdf-botoes">
-    <button type="button" class="secundario" id="cancelar-usuario">Cancelar</button>
-    <button type="button" class="primario" id="salvar-usuario">Salvar</button>
-  </div>
-</dialog>
 
 <dialog id="dialogo-senha" class="dialogo-pdf" aria-labelledby="titulo-dialogo-senha">
   <h2 id="titulo-dialogo-senha">Senha provisória</h2>
@@ -207,47 +332,13 @@
   </div>
 </dialog>
 
-<dialog id="dialogo-filial" class="dialogo-pdf dialogo-editar" aria-labelledby="titulo-dialogo-filial">
-  <h2 id="titulo-dialogo-filial">Nova filial</h2>
-  <form id="form-filial" autocomplete="off">
-    <div class="grade-editar">
-      <div class="campo"><label for="fi-id">Código</label><input id="fi-id" required maxlength="30" placeholder="ex.: 010152"></div>
-      <div class="campo"><label for="fi-nome">Nome</label><input id="fi-nome" required maxlength="120" placeholder="ex.: Obra BR-101 Norte"></div>
-      <div class="campo largo" id="campo-copiar-config"><label for="fi-copiar">Copiar a configuração de</label><select id="fi-copiar"></select></div>
-    </div>
-    <fieldset class="bloco-acesso">
-      <legend>O que o ADM desta obra pode fazer</legend>
-      <div class="lista-permissoes">
-        <label><input type="checkbox" id="fi-perm-usuarios"> Gerenciar os usuários da obra <small>criar, editar, senha provisória e bloquear</small></label>
-        <label><input type="checkbox" id="fi-perm-registros"> Corrigir e excluir registros e fotos da obra</label>
-        <label><input type="checkbox" id="fi-perm-dados"> Atualizar serviços, estacas, KM e mapas <small>enviar os CSVs e os mapas da obra pela página Dados da obra</small></label>
-      </div>
-    </fieldset>
-    <fieldset class="bloco-acesso">
-      <legend>Local dos registros</legend>
-      <div class="lista-permissoes">
-        <label><input type="checkbox" id="fi-usa-km"> Esta obra usa KM <small>desmarcado, o encarregado registra só o trecho e a estaca</small></label>
-      </div>
-    </fieldset>
-    <details class="config-filial" id="detalhes-config-filial">
-      <summary>Configuração da obra (avançado)</summary>
-      <p class="aviso-edicao">É o que o app baixa depois do login: fuso UTM, vias, trechos sem via, estaca ou KM, mapas e descrições das atividades. Só altere se souber o que está mudando.</p>
-      <textarea id="fi-config" rows="12" spellcheck="false"></textarea>
-    </details>
-  </form>
-  <div class="erro-acesso pdf-erro" id="erro-filial" hidden></div>
-  <div class="pdf-botoes">
-    <button type="button" class="secundario" id="cancelar-filial">Cancelar</button>
-    <button type="button" class="primario" id="salvar-filial">Salvar</button>
-  </div>
-</dialog>
-
 <div class="aviso-flutuante" id="aviso-flutuante" role="status" hidden></div>
 
 <script src="js/config.js"></script>
 <script src="js/utilidades.js"></script>
 <script src="js/tema.js"></script>
 <script src="js/uso_painel.js"></script>
+<script src="js/configuracoes.js"></script>
 <script src="js/gestao.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-const LINHAS_POR_PAGINA_CSV = 100;
+const LINHAS_POR_PAGINA_CSV = 40;
 const LEITOR_DE_PLANILHA = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 const INTEGRIDADE_DO_LEITOR = 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw';
 
@@ -7,9 +7,11 @@ const editorCsv = {
   cabecalho: [],
   linhas: [],
   pagina: 0,
+  paginas: 1,
   filtro: '',
   soProblemas: false,
-  alteracoes: 0,
+  originais: new Map(),
+  carregando: false,
   importacao: null,
   salvando: false,
 };
@@ -68,46 +70,95 @@ function ajustarColunas(celulas) {
   return linha;
 }
 
-function problemasDaLinhaEditor(celulas) {
-  if (celulas.every(c => !String(c).trim())) return [];
-  return problemasDaLinha(editorCsv.item.nome, celulas.map(limparCelula));
+function linhaVazia(celulas) {
+  return celulas.every(c => !String(c).trim());
 }
 
-function marcarAlteracao() {
-  editorCsv.alteracoes++;
-  atualizarRodapeEditor();
+function problemasDasCelulasEditor(celulas) {
+  return linhaVazia(celulas) ? [] : problemasDasCelulas(editorCsv.item.nome, celulas.map(limparCelula));
+}
+
+function problemasDaLinhaEditor(celulas) {
+  return problemasDasCelulasEditor(celulas).map(p => p.texto);
+}
+
+function textoDaLinha(celulas) {
+  return celulas.map(limparCelula).join(';');
+}
+
+function linhaAlterada(celulas) {
+  const original = editorCsv.originais.get(celulas);
+  return original === undefined ? !linhaVazia(celulas) : original !== textoDaLinha(celulas);
+}
+
+function guardarOriginais() {
+  editorCsv.originais = new Map(editorCsv.linhas.map(l => [l, textoDaLinha(l)]));
+}
+
+function mudancasDoEditor() {
+  let alteradas = 0;
+  let mantidas = 0;
+  for (const l of editorCsv.linhas) {
+    if (editorCsv.originais.has(l)) mantidas++;
+    if (linhaAlterada(l)) alteradas++;
+  }
+  const excluidas = editorCsv.originais.size - mantidas;
+  return { alteradas, excluidas, total: alteradas + excluidas };
+}
+
+function editorTemMudancas() {
+  return !!editorCsv.item && mudancasDoEditor().total > 0;
+}
+
+function proximaVersao(item) {
+  return (item.versao ?? 1) + 1;
 }
 
 function abrirEditorCsv(item) {
+  if (editorCsv.item?.nome === item.nome && editorCsv.item.filial_id === item.filial_id) {
+    document.getElementById('editor-csv').scrollIntoView({ block: 'start' });
+    return;
+  }
+  if (editorCsv.item && !fecharEditorCsv()) return;
   editorCsv.item = item;
-  editorCsv.cabecalho = CABECALHOS_DOS_CSVS[item.nome].split(';');
-  editorCsv.linhas = [];
-  editorCsv.pagina = 0;
-  editorCsv.filtro = '';
-  editorCsv.soProblemas = false;
-  editorCsv.alteracoes = 0;
-  editorCsv.importacao = null;
-  document.getElementById('titulo-editor-csv').textContent = `Editar ${item.rotulo}`;
-  document.getElementById('info-editor-csv').textContent =
-    `Obra ${item.filial_id} · ${item.nome} · versão atual: ${descreverVersao(item)}. Ao salvar, o arquivo editado substitui o atual só nesta obra e a versão sobe.`;
+  document.getElementById('titulo-editor-csv').textContent = `Editando ${item.rotulo}`;
+  document.getElementById('salvar-editor-csv').textContent = `Salvar como versão ${proximaVersao(item)}`;
+  document.getElementById('editor-csv').hidden = false;
+  renderizarTabelas();
+  recarregarEditorCsv();
+  document.getElementById('editor-csv').scrollIntoView({ block: 'start' });
+  document.getElementById('titulo-editor-csv').focus({ preventScroll: true });
+}
+
+function recarregarEditorCsv() {
+  const { item } = editorCsv;
+  Object.assign(editorCsv, {
+    cabecalho: CABECALHOS_DOS_CSVS[item.nome].split(';'),
+    linhas: [], originais: new Map(), pagina: 0, filtro: '', soProblemas: false, importacao: null, carregando: true,
+  });
+  clearTimeout(esperaBuscaCsv);
+  document.getElementById('info-editor-csv').textContent = `${item.nome} · carregando…`;
   document.getElementById('busca-editor-csv').value = '';
   document.getElementById('so-problemas-csv').checked = false;
   document.getElementById('barra-importacao-csv').hidden = true;
   document.getElementById('progresso-editor-csv').hidden = true;
-  mostrarValidacaoEditor([]);
-  bloquearEditor(true);
+  document.getElementById('cabeca-editor-csv').innerHTML = '';
   document.getElementById('corpo-editor-csv').innerHTML = '<tr><td class="carregando">Carregando o arquivo atual…</td></tr>';
-  document.getElementById('dialogo-editor-csv').showModal();
+  document.getElementById('pagina-editor-csv').textContent = '';
+  mostrarValidacaoEditor([]);
+  atualizarRodapeEditor();
   carregarArquivoNoEditor(item);
 }
 
 async function carregarArquivoNoEditor(item) {
+  const { originais } = editorCsv;
+  const mudou = () => editorCsv.originais !== originais;
   try {
     if (item.arquivo) {
       const resposta = await fetch(urlPublicaDosDados(item.arquivo), { cache: 'no-store' });
       if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
       const texto = decodificarCsvEditor(new Uint8Array(await resposta.arrayBuffer()));
-      if (editorCsv.item !== item) return;
+      if (mudou()) return;
       const linhas = separarCsv(texto, ';');
       if (linhas.length && linhas[0].length >= editorCsv.cabecalho.length) editorCsv.cabecalho = linhas[0].map(c => c.trim());
       editorCsv.linhas = linhas.slice(1).map(ajustarColunas);
@@ -115,18 +166,23 @@ async function carregarArquivoNoEditor(item) {
       mostrarValidacaoEditor([{ tipo: 'aviso', texto: 'Esta obra ainda não tem este arquivo. Preencha as linhas aqui ou importe um CSV ou uma planilha do Excel.' }]);
     }
   } catch (e) {
-    if (editorCsv.item !== item) return;
+    if (mudou()) return;
     mostrarValidacaoEditor([{ tipo: 'erro', texto: `Não foi possível abrir o arquivo atual (${e.message}). Você pode importar um arquivo para começar.` }]);
   }
-  if (editorCsv.item !== item) return;
-  bloquearEditor(false);
+  if (mudou()) return;
+  guardarOriginais();
+  editorCsv.carregando = false;
   renderizarEditorCsv();
 }
 
 function bloquearEditor(bloqueado) {
-  for (const id of ['busca-editor-csv', 'so-problemas-csv', 'nova-linha-csv', 'importar-csv', 'baixar-editor-csv', 'salvar-editor-csv']) {
+  for (const id of ['busca-editor-csv', 'so-problemas-csv', 'nova-linha-csv', 'importar-csv', 'baixar-editor-csv',
+    'substituir-importacao-csv', 'acrescentar-importacao-csv', 'cancelar-importacao-csv']) {
     document.getElementById(id).disabled = bloqueado;
   }
+  document.getElementById('corpo-editor-csv').inert = bloqueado;
+  document.getElementById('fechar-editor-csv').disabled = editorCsv.salvando;
+  document.getElementById('obra-dados').disabled = editorCsv.salvando;
 }
 
 function linhasVisiveis() {
@@ -140,51 +196,113 @@ function linhasVisiveis() {
   return indices;
 }
 
+function dicaDaCelula(problema) {
+  const falta = /^sem (.+)$/.exec(problema?.texto || '');
+  if (!falta) return '';
+  return `Falta ${/^(atividade|estaca)$/.test(falta[1]) ? 'a' : 'o'} ${falta[1]}`;
+}
+
 function htmlDaLinhaEditor(i) {
   const celulas = editorCsv.linhas[i];
-  const problemas = problemasDaLinhaEditor(celulas);
-  return `<tr data-i="${i}"${problemas.length ? ` class="com-problema" title="${hd(problemas.join('; '))}"` : ''}>
-    <td class="num-linha">${i + 1}</td>
-    ${celulas.map((v, c) => `<td><input data-c="${c}" value="${hd(v)}" aria-label="${hd(editorCsv.cabecalho[c])}, linha ${i + 1}" spellcheck="false"></td>`).join('')}
-    <td class="col-remover"><button type="button" class="remover-linha" data-remover title="Excluir a linha ${i + 1}" aria-label="Excluir a linha ${i + 1}">×</button></td>
+  const problemas = problemasDasCelulasEditor(celulas);
+  const classes = [linhaAlterada(celulas) ? 'alterada' : '', problemas.length ? 'com-problema' : ''].filter(Boolean).join(' ');
+  const entrada = (v, c) => {
+    const problema = problemas.find(p => p.coluna === c);
+    return `<td><input data-c="${c}" value="${hd(v)}" aria-label="${hd(editorCsv.cabecalho[c])}, linha ${i + 1}"${problema ? ` aria-invalid="true" placeholder="${hd(dicaDaCelula(problema))}"` : ''} spellcheck="false"></td>`;
+  };
+  return `<tr data-i="${i}" class="${classes}" title="${hd(problemas.map(p => p.texto).join('; '))}">
+    <td class="num-linha">${i + 1}${linhaAlterada(celulas) ? '<span class="sr-only"> alterada</span>' : ''}</td>
+    ${celulas.map(entrada).join('')}
+    <td class="col-remover"><button type="button" class="remover-linha" data-remover title="Excluir a linha ${i + 1}" aria-label="Excluir a linha ${i + 1}">${icone('fechar', 15)}</button></td>
   </tr>`;
 }
 
 function renderizarEditorCsv() {
   const visiveis = linhasVisiveis();
   const paginas = Math.max(1, Math.ceil(visiveis.length / LINHAS_POR_PAGINA_CSV));
+  editorCsv.paginas = paginas;
   editorCsv.pagina = Math.min(editorCsv.pagina, paginas - 1);
   const inicio = editorCsv.pagina * LINHAS_POR_PAGINA_CSV;
   const pagina = visiveis.slice(inicio, inicio + LINHAS_POR_PAGINA_CSV);
   document.getElementById('cabeca-editor-csv').innerHTML =
-    `<tr><th class="num-linha">#</th>${editorCsv.cabecalho.map(c => `<th>${hd(c)}</th>`).join('')}<th class="col-remover"><span class="sr-only">Excluir</span></th></tr>`;
+    `<tr><th scope="col" class="num-linha">#</th>${editorCsv.cabecalho.map(c => `<th scope="col">${hd(c)}</th>`).join('')}<th scope="col" class="col-remover"><span class="sr-only">Excluir</span></th></tr>`;
   document.getElementById('corpo-editor-csv').innerHTML = pagina.map(htmlDaLinhaEditor).join('')
     || `<tr><td colspan="${editorCsv.cabecalho.length + 2}" class="vazio">${editorCsv.linhas.length ? 'Nenhuma linha com esse filtro.' : 'Nenhuma linha. Use "+ Linha" ou importe um arquivo.'}</td></tr>`;
-  document.getElementById('pagina-editor-csv').textContent = visiveis.length
-    ? `Linhas ${inicio + 1}–${inicio + pagina.length} de ${visiveis.length}${visiveis.length !== editorCsv.linhas.length ? ` (filtradas de ${editorCsv.linhas.length})` : ''}`
-    : '';
-  document.getElementById('anterior-editor-csv').disabled = editorCsv.pagina === 0;
-  document.getElementById('proxima-editor-csv').disabled = editorCsv.pagina >= paginas - 1;
+  document.getElementById('pagina-editor-csv').textContent = `Página ${editorCsv.pagina + 1} de ${paginas}`;
   atualizarRodapeEditor();
 }
 
+function atualizarAlertaDoEditor(comProblema) {
+  const alerta = document.getElementById('alerta-editor-csv');
+  const [primeira] = comProblema;
+  alerta.hidden = !primeira;
+  if (!primeira) return;
+  const { i, problemas } = primeira;
+  const semTrecho = editorCsv.item.nome === 'SevNotaveis.csv' && problemas[0] === 'sem trecho';
+  const outras = comProblema.length - 1;
+  const html = `<strong>Linha ${i + 1} ${/^sem /.test(problemas[0]) ? hd(problemas[0]) : `com problema: ${hd(problemas[0])}`}.</strong> `
+    + (semTrecho ? 'Preencha antes de salvar: sem o trecho, o serviço não aparece para ninguém no app.' : 'Corrija antes de salvar.')
+    + (outras ? ` Há mais ${outras} ${outras === 1 ? 'linha' : 'linhas'} com problema.` : '');
+  const texto = alerta.querySelector('span');
+  if (alerta.dataset.html !== html) {
+    alerta.dataset.html = html;
+    texto.innerHTML = html;
+  }
+}
+
 function atualizarRodapeEditor() {
-  const comProblema = editorCsv.linhas.filter(l => problemasDaLinhaEditor(l).length).length;
-  const partes = [`${editorCsv.linhas.length} linha(s)`];
-  if (comProblema) partes.push(`${comProblema} com problema`);
-  if (editorCsv.alteracoes) partes.push('alterações não salvas');
-  const el = document.getElementById('estado-editor-csv');
-  el.textContent = partes.join(' · ');
-  el.classList.toggle('com-problema', comProblema > 0);
+  const { item, carregando, salvando } = editorCsv;
+  if (!item) return;
+  const ocupado = carregando || salvando;
+  const comProblema = [];
+  editorCsv.linhas.forEach((l, i) => {
+    const problemas = problemasDaLinhaEditor(l);
+    if (problemas.length) comProblema.push({ i, problemas });
+  });
+  const { alteradas, excluidas, total } = mudancasDoEditor();
+  const partes = [];
+  if (alteradas) partes.push(alteradas === 1 ? '1 linha alterada' : `${alteradas.toLocaleString('pt-BR')} linhas alteradas`);
+  if (excluidas) partes.push(excluidas === 1 ? '1 linha excluída' : `${excluidas.toLocaleString('pt-BR')} linhas excluídas`);
+  if (!total) partes.push(carregando ? 'Carregando…' : 'Nenhuma alteração');
+  if (comProblema.length) partes.push(`<strong>${comProblema.length.toLocaleString('pt-BR')} com problema</strong>`);
+  document.getElementById('estado-editor-csv').innerHTML = partes.join(' · ');
+  if (!carregando) {
+    document.getElementById('info-editor-csv').textContent = [
+      item.nome,
+      item.versao == null ? 'versão do app' : `versão ${item.versao}`,
+      `${editorCsv.linhas.length.toLocaleString('pt-BR')} ${editorCsv.linhas.length === 1 ? 'linha' : 'linhas'}`,
+      'as mudanças só valem depois de salvar',
+    ].join(' · ');
+  }
+  const conta = document.getElementById('conta-problemas-csv');
+  conta.hidden = !comProblema.length;
+  conta.textContent = comProblema.length.toLocaleString('pt-BR');
+  atualizarAlertaDoEditor(comProblema);
+  bloquearEditor(ocupado);
+  document.getElementById('anterior-editor-csv').disabled = ocupado || editorCsv.pagina === 0;
+  document.getElementById('proxima-editor-csv').disabled = ocupado || editorCsv.pagina >= editorCsv.paginas - 1;
+  document.getElementById('descartar-editor-csv').disabled = ocupado || !total;
+  const salvar = document.getElementById('salvar-editor-csv');
+  salvar.disabled = ocupado || !total || comProblema.length > 0;
+  salvar.title = comProblema.length ? `Corrija a linha ${comProblema[0].i + 1} para salvar` : '';
 }
 
 function atualizarLinhaNaTela(i) {
   const tr = document.querySelector(`#corpo-editor-csv tr[data-i="${i}"]`);
   if (!tr) return;
-  const problemas = problemasDaLinhaEditor(editorCsv.linhas[i]);
+  const celulas = editorCsv.linhas[i];
+  const problemas = problemasDasCelulasEditor(celulas);
+  const alterada = linhaAlterada(celulas);
+  tr.classList.toggle('alterada', alterada);
   tr.classList.toggle('com-problema', problemas.length > 0);
-  if (problemas.length) tr.title = problemas.join('; ');
-  else tr.removeAttribute('title');
+  tr.title = problemas.map(p => p.texto).join('; ');
+  tr.querySelector('.num-linha').innerHTML = `${i + 1}${alterada ? '<span class="sr-only"> alterada</span>' : ''}`;
+  for (const input of tr.querySelectorAll('input[data-c]')) {
+    const problema = problemas.find(p => p.coluna === Number(input.dataset.c));
+    if (problema) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+    input.placeholder = dicaDaCelula(problema);
+  }
 }
 
 function aoEditarCelula(e) {
@@ -193,7 +311,7 @@ function aoEditarCelula(e) {
   const i = Number(input.closest('tr').dataset.i);
   editorCsv.linhas[i][Number(input.dataset.c)] = input.value;
   atualizarLinhaNaTela(i);
-  marcarAlteracao();
+  atualizarRodapeEditor();
 }
 
 function aoColarNoEditor(e) {
@@ -212,7 +330,6 @@ function aoColarNoEditor(e) {
       if (c0 + k < editorCsv.cabecalho.length) editorCsv.linhas[i][c0 + k] = v.trim();
     });
   });
-  marcarAlteracao();
   renderizarEditorCsv();
   avisarDados(`${bloco.length} linha(s) coladas a partir da linha ${i0 + 1}.`);
 }
@@ -231,7 +348,6 @@ function aoClicarNoEditor(e) {
   if (!botao) return;
   const i = Number(botao.closest('tr').dataset.i);
   editorCsv.linhas.splice(i, 1);
-  marcarAlteracao();
   renderizarEditorCsv();
 }
 
@@ -242,7 +358,6 @@ function novaLinhaCsv() {
   document.getElementById('busca-editor-csv').value = '';
   document.getElementById('so-problemas-csv').checked = false;
   editorCsv.pagina = Math.ceil(editorCsv.linhas.length / LINHAS_POR_PAGINA_CSV) - 1;
-  marcarAlteracao();
   renderizarEditorCsv();
   const ultima = editorCsv.linhas.length - 1;
   const input = document.querySelector(`#corpo-editor-csv tr[data-i="${ultima}"] input[data-c="0"]`);
@@ -284,11 +399,14 @@ async function aoEscolherImportacao() {
   const arquivo = entrada.files[0];
   entrada.value = '';
   if (!arquivo || !editorCsv.item) return;
+  const { originais } = editorCsv;
   mostrarValidacaoEditor([{ tipo: 'aviso', texto: `Lendo ${arquivo.name}…` }]);
   let lido;
   try {
     lido = await lerArquivoImportado(arquivo);
+    if (editorCsv.originais !== originais) return;
   } catch (e) {
+    if (editorCsv.originais !== originais) return;
     mostrarValidacaoEditor([{ tipo: 'erro', texto: `Não foi possível ler ${arquivo.name}: ${e.message}.` }]);
     return;
   }
@@ -325,7 +443,6 @@ function aplicarImportacao(modo) {
   document.getElementById('busca-editor-csv').value = '';
   document.getElementById('so-problemas-csv').checked = false;
   editorCsv.pagina = modo === 'substituir' ? 0 : Math.floor((editorCsv.linhas.length - importacao.linhas.length) / LINHAS_POR_PAGINA_CSV);
-  marcarAlteracao();
   renderizarEditorCsv();
   avisarDados(modo === 'substituir'
     ? `Linhas substituídas: ${importacao.linhas.length}. Confira e salve para subir a versão.`
@@ -362,7 +479,7 @@ function baixarEditorCsv() {
 
 async function salvarEditorCsv() {
   const item = editorCsv.item;
-  if (!item || editorCsv.salvando) return;
+  if (!item || editorCsv.salvando || editorCsv.carregando) return;
   const comProblema = [];
   editorCsv.linhas.forEach((l, i) => {
     const p = problemasDaLinhaEditor(l);
@@ -372,18 +489,19 @@ async function salvarEditorCsv() {
     mostrarValidacaoEditor([{ tipo: 'erro', texto: `${comProblema.length} linha(s) com problema: ${comProblema.slice(0, 5).join('; ')}${comProblema.length > 5 ? '…' : ''}. Marque "Só linhas com problema" para achar e corrigir.` }]);
     return;
   }
+  editorCsv.salvando = true;
+  atualizarRodapeEditor();
   const arquivo = arquivoDoEditor();
   const conferido = await validarCsv(arquivo, item.nome);
   if (!conferido.ok) {
+    editorCsv.salvando = false;
+    atualizarRodapeEditor();
     mostrarValidacaoEditor(conferido.avisos);
     return;
   }
   const progresso = document.getElementById('progresso-editor-csv');
   const texto = document.getElementById('texto-progresso-editor-csv');
   const barra = document.getElementById('barra-progresso-editor-csv');
-  editorCsv.salvando = true;
-  bloquearEditor(true);
-  document.getElementById('fechar-editor-csv').disabled = true;
   mostrarValidacaoEditor(conferido.avisos);
   progresso.hidden = false;
   barra.value = 0;
@@ -392,8 +510,8 @@ async function salvarEditorCsv() {
       barra.value = f;
       texto.textContent = f < 1 ? `Enviando o arquivo… ${Math.round(f * 100)}%` : 'Subindo a versão…';
     });
-    editorCsv.alteracoes = 0;
-    document.getElementById('dialogo-editor-csv').close();
+    editorCsv.salvando = false;
+    esconderEditorCsv();
     avisarDados(`${item.rotulo} da obra ${item.filial_id} atualizado para a versão ${versao}.`);
     await carregarDados();
   } catch (e) {
@@ -401,23 +519,40 @@ async function salvarEditorCsv() {
     mostrarValidacaoEditor([{ tipo: 'erro', texto: textoDoErroDados(e) }]);
   } finally {
     editorCsv.salvando = false;
-    bloquearEditor(false);
-    document.getElementById('fechar-editor-csv').disabled = false;
+    atualizarRodapeEditor();
   }
 }
 
+function podeDescartarNoEditor() {
+  return !editorTemMudancas() || confirm('Descartar as alterações que não foram salvas?');
+}
+
+function esconderEditorCsv() {
+  bloquearEditor(false);
+  clearTimeout(esperaBuscaCsv);
+  Object.assign(editorCsv, { item: null, linhas: [], originais: new Map(), importacao: null, carregando: false });
+  document.getElementById('editor-csv').hidden = true;
+  renderizarTabelas();
+}
+
 function fecharEditorCsv() {
-  if (editorCsv.salvando) return false;
-  if (editorCsv.alteracoes && !confirm('Descartar as alterações que não foram salvas?')) return false;
-  editorCsv.item = null;
-  document.getElementById('dialogo-editor-csv').close();
+  if (editorCsv.salvando || !podeDescartarNoEditor()) return false;
+  const { nome } = editorCsv.item;
+  esconderEditorCsv();
+  document.querySelector(`#lista-tabelas button[data-editar-csv="${nome}"]`)?.focus({ preventScroll: true });
   return true;
+}
+
+function descartarNoEditor() {
+  if (!editorCsv.item || editorCsv.salvando || editorCsv.carregando || !podeDescartarNoEditor()) return;
+  recarregarEditorCsv();
 }
 
 let esperaBuscaCsv = null;
 document.getElementById('busca-editor-csv').addEventListener('input', (e) => {
   clearTimeout(esperaBuscaCsv);
   esperaBuscaCsv = setTimeout(() => {
+    if (!editorCsv.item) return;
     editorCsv.filtro = e.target.value;
     editorCsv.pagina = 0;
     renderizarEditorCsv();
@@ -447,10 +582,7 @@ corpoEditorCsv.addEventListener('click', aoClicarNoEditor);
 document.getElementById('baixar-editor-csv').addEventListener('click', baixarEditorCsv);
 document.getElementById('salvar-editor-csv').addEventListener('click', salvarEditorCsv);
 document.getElementById('fechar-editor-csv').addEventListener('click', fecharEditorCsv);
-document.getElementById('dialogo-editor-csv').addEventListener('cancel', (e) => {
-  e.preventDefault();
-  fecharEditorCsv();
-});
+document.getElementById('descartar-editor-csv').addEventListener('click', descartarNoEditor);
 window.addEventListener('beforeunload', (e) => {
-  if (editorCsv.item && editorCsv.alteracoes) e.preventDefault();
+  if (editorTemMudancas()) e.preventDefault();
 });
